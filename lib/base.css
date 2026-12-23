@@ -1,0 +1,44 @@
+/* 画面の色は白黒だけ。赤と青は「気温」を表すときにしか使わない */
+:root{--bg:#f4f5f4;--sf:#fff;--ink:#14181c;--ink2:#4c5359;--ink3:#7b8288;--ln:#d9dcdd;--ln2:#eceeee;--on:#14181c;--onf:#fff;--obs:#14181c;--wet:#157f63;--warn:#8a5a00;--r:6px}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-feature-settings:"palt" 0}
+header.top{display:flex;align-items:center;gap:4px;background:var(--sf);border-bottom:1px solid var(--ln);padding:0 12px;min-height:42px;overflow-x:auto;white-space:nowrap}
+header.top a{color:var(--ink2);text-decoration:none;padding:9px 12px 7px;font-size:15px;border-bottom:3px solid transparent}
+header.top a:hover{color:var(--ink)}
+header.top a[aria-current]{color:var(--ink);font-weight:700;border-color:var(--ink)}
+header.top .sp{flex:1}
+main{padding:8px 12px 24px;max-width:1500px;margin:auto}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);padding:10px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--sf);border:1px solid #b9bec1;border-radius:var(--r);padding:5px 12px;min-height:38px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--on);color:var(--onf);border-color:var(--on)}
+select,input[type=date],input[type=text],input[type=number],textarea{background:var(--sf);border:1px solid #b9bec1;border-radius:var(--r);padding:5px 8px;min-height:38px;max-width:100%}
+input[type=range]{accent-color:var(--ink);height:30px}
+:focus-visible{outline:3px solid #6b7780;outline-offset:1px}
+.seg{display:inline-flex;border:1px solid #b9bec1;border-radius:var(--r);overflow:hidden;background:var(--sf)}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--ln);min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--on);color:var(--onf)}
+label.ck{display:inline-flex;align-items:center;gap:5px;min-height:34px;cursor:pointer}
+label.ck input{width:18px;height:18px;accent-color:var(--ink)}
+.sub{color:var(--ink2);font-size:14px;line-height:1.5}
+.src{color:var(--ink2);font-size:13px;line-height:1.55}
+.src a{color:inherit}
+h1{font-size:20px;margin:2px 0 8px;line-height:1.4}
+h2{font-size:17px;margin:0 0 6px;line-height:1.4}
+canvas{display:block;touch-action:none}
+.num{font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;font-size:15px}
+th,td{border:1px solid var(--ln);padding:4px 8px;text-align:right;font-variant-numeric:tabular-nums}
+th{background:#f0f2f2;font-weight:700;text-align:center}
+.msg{padding:8px 12px;border-radius:var(--r);background:#fff7e3;border:1px solid #e7cf94;color:#4b3500}
+.kind{display:inline-block;border:1.5px solid currentColor;border-radius:4px;padding:0 6px;font-size:13px;line-height:1.5}
+dialog{border:1px solid var(--ln);border-radius:10px;padding:16px;max-width:min(920px,96vw);width:920px;max-height:94vh}
+dialog::backdrop{background:rgba(20,24,28,.45)}
+@media(max-width:760px){main{padding:8px}body{font-size:15px}h1{font-size:18px}}
+@media print{header.top,.noprint{display:none!important}body{background:#fff}}

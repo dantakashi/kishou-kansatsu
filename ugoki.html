@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>雲の動き</title>
+<link rel="stylesheet" href="lib/base.css">
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px;align-items:start}
+.two>section{min-width:0}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+#case{width:21em;max-width:100%}
+#when{font-size:19px;font-weight:700;min-width:11em}
+#tm{flex:1;min-width:130px}
+#nowbar{margin-top:8px}
+#mwrap,#rwrap{margin-top:8px}
+#map,#zoom,#cut{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#mres{display:block;margin-top:6px}
+#guide{margin-top:6px;min-height:1.6em}
+#mread{min-height:1.5em}
+#pread{flex:1;min-width:12em}
+#res{margin-top:6px;gap:6px 10px}
+#latw{gap:8px}
+#lat{width:150px}
+#tw{margin-top:6px;overflow:auto}
+#tb{width:100%}
+#tb th{position:sticky;top:0;padding:3px 6px;font-size:14px;white-space:nowrap;z-index:1}
+#tb td{padding:2px 6px}
+#tb td.d,#tb td.c{text-align:center}
+#tb td i{font-style:normal;white-space:nowrap}
+#tb tr.sg td{color:var(--ink2);font-size:14px}
+#tb button{min-height:30px;padding:0 8px;min-width:32px;line-height:28px}
+#tb button[aria-pressed=true]{background:var(--on);color:var(--onf);border-color:var(--on);font-weight:700}
+#ext{order:1}
+@media(max-width:480px){#ext{order:0}#latw{order:1}#when{flex-basis:100%}#tm{min-width:70px}#mread{min-height:3em}}
+@media(max-width:480px){#tb th,#tb td{padding:2px 1px;font-size:13px}#tb th small{display:block}}
+#tb small{font-size:12px;font-weight:400}
+</style></head><body><main>
+<div class="row">
+  <select id="case" aria-label="見る日"></select>
+  <span id="when" class="num"></span>
+  <button id="prev" type="button" aria-label="前の時刻">◀</button>
+  <input id="tm" type="range" min="0" value="0" aria-label="時刻">
+  <button id="next" type="button" aria-label="次の時刻">▶</button>
+  <button id="play" type="button">再生</button>
+  <button id="rec" class="pri" type="button">記録</button>
+</div>
+<div id="nowbar" class="row" hidden><span id="nmsg" class="sub num"></span><button id="retry" type="button" hidden>取りよせ直す</button></div>
+<p id="err" class="msg" hidden></p>
+<div class="two">
+  <section class="card" id="lc">
+    <div class="row" id="mctl"></div>
+    <div id="mwrap"><canvas id="map"></canvas></div>
+    <b id="mres" class="num" hidden></b>
+    <div id="guide"></div>
+    <div id="mread" class="sub num"></div>
+  </section>
+  <section class="card" id="rc">
+    <div class="row" id="rctl"></div>
+    <div id="rwrap"><canvas id="zoom"></canvas><canvas id="cut"></canvas></div>
+    <div class="row" id="res"><span id="pread" class="sub num"></span><b id="avv" class="num"></b><button id="avg" type="button">平均</button></div>
+    <div id="tw"><table id="tb"></table></div>
+  </section>
+</div>
+<p class="src" id="src"></p>
+</main>
+<script src="data/coast.js"></script><script src="data/sat_2205.js"></script>
+<script src="lib/base.js"></script><script src="lib/hima.js"></script>
+<script src="ugoki.js"></script>
+</body></html>

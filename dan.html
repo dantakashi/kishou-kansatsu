@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>前線の断面</title>
+<link rel="stylesheet" href="lib/base.css">
+<style>
+.two{display:grid;grid-template-columns:minmax(300px,37fr) 63fr;gap:10px;margin-top:8px;align-items:start}
+.two>section{min-width:0}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+#case{width:30em;max-width:100%}
+#when{font-size:19px;font-weight:700;min-width:11em}
+#tm{flex:1;min-width:130px}
+#mread{min-height:3em;margin-top:6px}
+#map,#sec{cursor:crosshair}
+.lg{display:flex;align-items:center;gap:2px 10px;flex-wrap:wrap;margin-top:4px}
+#gl{width:100%;display:none;touch-action:none;border-radius:4px;background:#eef1f3}
+.box3{position:relative;margin-top:8px}
+.box3 .tag{position:absolute;font-weight:700;pointer-events:none;transform:translate(-50%,-50%);background:#14181c;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;font-size:13px;line-height:22px}
+#livebar{margin-top:8px}
+</style></head><body><main>
+<div class="row">
+  <select id="case" aria-label="事例"></select>
+  <span id="when" class="num"></span>
+  <button id="prev" type="button" aria-label="前の時刻">◀</button>
+  <input id="tm" type="range" min="0" value="0" aria-label="時刻">
+  <button id="next" type="button" aria-label="次の時刻">▶</button>
+  <button id="play" type="button">再生</button>
+  <button id="rec" class="pri" type="button">記録</button>
+</div>
+<div id="livebar" class="row card" hidden>
+  <input id="ld" type="date" aria-label="日付">
+  <button id="lgo" type="button">この日の地図</button>
+  <button id="lsec" class="pri" type="button" disabled>この線で切る</button>
+  <span id="lmsg" class="sub"></span>
+</div>
+<p id="err" class="msg" hidden></p>
+<div class="two">
+  <section class="card">
+    <div class="row" id="mctl"></div>
+    <div id="mwrap" style="margin-top:8px"><canvas id="map"></canvas></div>
+    <div id="mread" class="sub"></div>
+  </section>
+  <section class="card">
+    <div class="row" id="sctl"></div>
+    <div class="box3"><canvas id="sec"></canvas><canvas id="gl"></canvas><span class="tag" id="ga" hidden>A</span><span class="tag" id="gb" hidden>B</span></div>
+    <div class="lg"><canvas id="lgc"></canvas><label class="row" id="midw">色の境目 <input id="mid" type="range" min="-30" max="45" step="1" style="width:100px"><b id="midv" class="num"></b></label></div>
+    <div id="read" class="sub num"></div>
+    <div id="lgt" class="sub"></div>
+  </section>
+</div>
+<p class="src" id="src"></p>
+</main>
+<script src="data/coast.js"></script><script src="data/index.js"></script><script src="data/stations.js"></script>
+<script src="lib/base.js"></script><script src="lib/jma.js"></script><script src="lib/hima.js"></script><script src="lib/live.js"></script><script src="lib/gl3.js"></script>
+<script src="dan.js"></script>
+</body></html>

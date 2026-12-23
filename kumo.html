@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>雲のできる高さ</title>
+<link rel="stylesheet" href="lib/base.css">
+<style>
+.two{display:grid;grid-template-columns:57fr 43fr;gap:10px;margin-top:8px;align-items:start}
+.two>section{min-width:0}
+#case{width:min(29em,36vw)}
+#when{font-size:19px;font-weight:700}
+.sp{flex:1}
+#step{margin-top:8px;gap:8px 13px}
+#vctl{min-height:38px;display:flex;align-items:center}
+#sctl{gap:8px}
+#sctl>button{padding:5px 9px}
+#step .f{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#step input{width:5.2em;text-align:right}
+#step #t0,#step #r0{width:4.6em}
+#step .now input,#step button.now{outline:3px solid var(--ink);outline-offset:-1px}
+#guide{flex:1;min-width:16em;min-height:42px;display:flex;align-items:center}
+#sky,#vap{margin-top:6px;touch-action:pan-y}
+.lg{margin-top:4px;display:flex;flex-wrap:wrap;gap:0 14px}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);background:#fff;margin-right:4px;vertical-align:-1px}
+.lg i.d{border:0;border-radius:0;background:var(--ink);width:9px;height:9px;transform:rotate(45deg);vertical-align:0}
+.lg i.v{border:1.5px solid var(--wet);width:9px;height:9px;vertical-align:0}
+.lg i.w{border:0;background:var(--wet);width:9px;height:9px;vertical-align:0}
+.lg i.b{border:0;border-radius:3px;background:var(--wet);width:20px;height:5px;vertical-align:3px}
+#read,#vread,#note{min-height:1.5em}
+#vread{margin-top:4px}
+#err{margin:8px 0 0}
+#tbl{margin-top:10px;overflow-x:auto;white-space:nowrap}
+#tbl td:first-child{text-align:left}
+#tbl button{min-height:30px;padding:1px 10px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}#guide{min-width:100%;min-height:1.5em}#read{min-height:3em}#step{gap:8px 10px}#fread,#real,#guide{order:1}#step #pre{width:4.4em}}
+@media(max-width:760px){#case{width:100%}#when{font-size:16px}#step button{padding:5px 8px}#sctl button{padding:5px}}
+</style></head><body><main>
+<div class="row">
+  <select id="case" aria-label="気球の観測"></select>
+  <span id="when" class="num"></span>
+  <span class="sp"></span>
+  <button id="add" type="button">表に足す</button>
+  <button id="rec" class="pri" type="button">記録</button>
+</div>
+<div id="livebar" class="row card" style="margin-top:8px" hidden>
+  <select id="lp" aria-label="気球の場所"></select>
+  <input id="ld" type="date" aria-label="日付">
+  <span id="lh"></span>
+  <button id="lgo" class="pri" type="button">取りよせる</button>
+  <span id="lmsg" class="sub"></span>
+</div>
+<p id="err" class="msg" hidden></p>
+<div id="step" class="row card">
+  <span class="f">地上の空気　気温 <input id="t0" type="number" step="0.1" min="-40" max="45" aria-label="はじめの気温"> ℃</span>
+  <span class="f">湿度 <input id="r0" type="number" step="1" min="1" max="100" aria-label="はじめの湿度"> %</span>
+  <button id="obs" type="button">観測の値</button>
+  <label class="f" id="fpre">予想 <input id="pre" type="number" step="10" min="0" max="13000"> m</label>
+  <label class="f" id="fread">雲ができた高さ <input id="rd" type="number" step="10" min="0" max="13000"> m</label>
+  <button id="real" type="button">実際の空</button>
+  <button id="again" type="button">やりなおす</button>
+  <span id="guide" class="sub" role="status"></span>
+</div>
+<div class="two">
+  <section class="card">
+    <div class="row" id="sctl"></div>
+    <div id="skyw"><canvas id="sky" tabindex="0" aria-label="高さと気温の図。上下の矢印キーで空気のかたまりが動く"></canvas></div>
+    <div class="lg sub"><span><i></i>気球（観測した値）</span><span><i class="d"></i>空気のかたまり（計算した値）</span><span><i class="v"></i>水蒸気　<i class="w"></i><span id="wname">水滴</span>　1個 0.5 g</span><span id="lgw" hidden><i class="b"></i>水滴がある間</span></div>
+    <div id="read" class="sub num"></div>
+  </section>
+  <section class="card">
+    <div class="row"><span id="vctl"></span><span id="calc" class="sub num"></span></div>
+    <div id="vapw"><canvas id="vap"></canvas></div>
+    <div id="vread" class="sub num"></div>
+    <div id="note" class="sub num"></div>
+  </section>
+</div>
+<div id="tbl" class="card" hidden></div>
+<p class="src" id="src"></p>
+</main>
+<script src="data/obs.js"></script>
+<script src="lib/base.js"></script><script src="lib/jma.js"></script>
+<script src="kumo.js"></script>
+</body></html>

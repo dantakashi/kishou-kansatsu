@@ -1,26 +1,51 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>気象の観察ツール</title>
+<meta name="description" content="本物の観測データで、空と天気を調べる道具。小学校から高校の理科で使えます。">
 <link rel="stylesheet" href="lib/base.css">
 <style>
 main{max-width:1180px}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:760px){.g{grid-template-columns:1fr}}
-.g a{display:block;color:inherit;text-decoration:none;background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden}
-.g a:hover,.g a:focus-visible{border-color:var(--ink)}
-.g img{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;object-position:top;border-bottom:1px solid var(--ln)}
-.g div{padding:10px 14px 12px}
-.g h2{font-size:19px;margin:0 0 2px}
-.g p{margin:0}
-.g .sub{margin-top:4px}
+h1{font-size:22px;margin:8px 0 2px}
+.lead{margin:0 0 12px;color:var(--ink2)}
+h2{font-size:18px;margin:22px 0 8px}
+.card2{display:block;color:inherit;text-decoration:none;background:var(--sf);border:1px solid var(--ln);border-radius:var(--r);overflow:hidden}
+.card2:hover,.card2:focus-visible{border-color:var(--ink)}
+.card2 img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;object-position:top;background:#eaf0f3}
+.card2 div{padding:9px 13px 11px}
+.card2 b{display:block;font-size:17px;line-height:1.45}
+.card2 span{display:block;font-size:14.5px;color:var(--ink2);line-height:1.5}
+.big{display:grid;grid-template-columns:3fr 2fr}
+.big img{height:100%;aspect-ratio:auto;min-height:230px}
+.big div{padding:18px 20px;align-self:center}
+.big b{font-size:24px;margin-bottom:6px}
+.big span{font-size:16px}
+.big i{display:inline-block;font-style:normal;margin-top:14px;background:var(--ink);color:#fff;border-radius:var(--r);padding:8px 18px;font-size:17px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:12px}
+.tl{display:flex;flex-wrap:wrap;gap:8px}
+.tl a{border:1px solid #b9bec1;border-radius:var(--r);background:var(--sf);padding:7px 14px;color:inherit;text-decoration:none}
+.tl a:hover{border-color:var(--ink)}
+@media(max-width:700px){.big{grid-template-columns:1fr}.big img{aspect-ratio:2/1;min-height:0}.big b{font-size:20px}.g{grid-template-columns:1fr 1fr}.g .card2 span{display:none}.g .card2 b{font-size:15px}}
 </style></head><body><main>
 <h1>気象の観察ツール</h1>
-<div class="g">
-<a href="dan.html"><img src="img/dan.png" alt="地図に引いた線で切った大気の断面。寒気が暖気の下に入りこんでいる"><div><h2>前線の断面</h2><p>地図に線を引いて、大気をたてに切る</p><p class="sub">教科書 p.200〜203・p.211〜213</p></div></a>
-<a href="teiten.html"><img src="img/teiten.png" alt="気温・湿度・気圧のグラフと天気図記号"><div><h2>定点観測</h2><p>計器を読んで記録し、自分の観測と並べる</p><p class="sub">教科書 p.181〜187・p.201・p.215</p></div></a>
-<a href="kumo.html"><img src="img/kumo.png" alt="空気のかたまりを持ち上げて雲ができる高さを調べる図"><div><h2>雲のできる高さ</h2><p>その日の空気を持ち上げて、雲ができる高さをさがす</p><p class="sub">教科書 p.185・p.189〜199</p></div></a>
-<a href="ugoki.html"><img src="img/ugoki.png" alt="ひまわりの雲画像の上で雲の動きをはかった線"><div><h2>雲の動き</h2><p>ひまわりの画像で、雲の向きと速さをはかる</p><p class="sub">教科書 p.206〜207</p></div></a>
-</div>
-<p class="src" style="margin-top:14px">教科書は東京書籍 2年 単元3。値の出どころは、それぞれのページの下と「先生用」に書いてある。</p>
+<p class="lead">本物の観測データで、空と天気を調べる。1つえらぶと、手順が出る。<span id="pl"></span></p>
+<div id="top"></div>
+<h2 id="mh"></h2><div class="g" id="mon"></div>
+<div id="all"></div>
+<h2>道具からえらぶ</h2><div class="tl" id="tl"></div>
+<p class="src" style="margin-top:18px">データの出どころは、各ページの下にある。　<a href="sensei.html">先生用（答えと準備）</a></p>
 </main>
-<script src="lib/base.js"></script><script>shell('index.html')</script>
+<script src="data/ken.js"></script>
+<script src="data/os_sora.js"></script><script src="data/os_teiten.js"></script><script src="data/os_tenkizu.js"></script><script src="data/os_kumo.js"></script><script src="data/os_dan.js"></script><script src="data/os_ugoki.js"></script><script src="data/os_asu.js"></script>
+<script src="lib/base.js"></script><script src="lib/guide.js"></script>
+<script>
+shell('index.html');
+const L = Guide.list(), M = new Date().getMonth() + 1, now = L.filter(r => r.months && r.months.includes(M));
+const card = (r, big) => el('a', { class: 'card2' + (big ? ' big' : ''), href: Guide.url(r) }, el('img', { src: r.img, alt: '', loading: big ? 'eager' : 'lazy' }), el('div', {}, el('b', {}, r.title), el('span', {}, r.ask), big ? el('i', {}, 'はじめる') : el('span', {}, `${r.min}分くらい`)));
+/* いちばん上は1つだけ。季節に合うもの、無ければ最初のもの */
+const first = now.find(r => r.page === 'dan.html') || now[0] || L[0]; if (first) $('#top').append(card(first, true));
+const rest = now.filter(r => r !== first); if (rest.length) { $('#mh').textContent = `${M}月のおすすめ`; $('#mon').append(...rest.map(r => card(r))) } else $('#mh').hidden = true;
+for (const t of [...new Set(L.map(r => r.topic))]) $('#all').append(el('h2', {}, t), el('div', { class: 'g' }, ...L.filter(r => r.topic === t).map(r => card(r))));
+$('#tl').append(...TOOLS.map(([u, t]) => el('a', { href: u }, t)));
+Guide.run({});
+const pl = () => $('#pl').replaceChildren(Place.chosen() ? `　場所は${Place.get()[3]}。` : '　', el('button', { class: 'plca', type: 'button', on: { click: () => Place.ask() } }, Place.chosen() ? '変える' : '先に、自分の県をえらぶ')); pl(); addEventListener('place', pl);
+</script>
 </body></html>

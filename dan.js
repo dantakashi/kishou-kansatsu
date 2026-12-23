@@ -1,22 +1,24 @@
 'use strict';
 shell('dan.html');
-const S = { live: false, o: null, k: 0, line: null, mode: 's', mid: 20, cloud: true, wind: true, bal: true, tool: 'look', view: 'sec', real: 0, pens: [], ruler: null, bg: 'sat', iso: true, stn: true, sec: null, hit: null, img: [], dt: 0, gmax: 24, mids: {}, pick: null };
+const GD = () => document.body.classList.contains('guide');
+const S = { live: false, o: null, k: 0, line: null, mode: 'e', mid: 20, cloud: true, wind: true, bal: true, tool: 'look', view: 'sec', real: 0, pens: [], ruler: null, bg: 'sat', iso: true, stn: true, sec: null, hit: null, img: [], raw: [], z: 10, dt: 0, gmax: 24, mids: {}, pick: null };
 const MODES = {
+  e: ['絵', '', ''],
   s: ['下ろした気温', '海面の高さ（0 m）まで下ろしたときの気温（100 m で 1 ℃ 上がるとして、高さをそろえたもの）', '℃'],
   t: ['気温', 'その高さの気温', '℃'],
   rh: ['湿度', '水に対する湿度。かこみは雲がありそうな所で、0 ℃ より低い所は氷に対する湿度で決めている', '%'],
   g: ['水蒸気量', '空気 1 m³ にふくまれる水蒸気の量', 'g/m³'],
 };
-let TOP = 10;                                              /* 断面の高さ km */
+let TOP = 12;                                              /* 断面の高さ km */
 const C = { map: $('#map'), sec: $('#sec'), gl: $('#gl') };
 let dome = null, secPix = null, gm = null;
 C.sec.style.touchAction = 'pan-y';                           /* 値を読むだけのときは、指でページを送れる */
 const err = t => { $('#err').hidden = !t; $('#err').textContent = t || '' };
-const isHot = () => S.mode === 's' || S.mode === 't';
+const isHot = () => S.mode === 's' || S.mode === 't' || S.mode === 'e', MK = () => S.mode === 'e' ? 's' : S.mode;
 
 /* ---------- 値 ---------- */
-const val = (m, z, t, rh) => m === 's' ? t + z * 10 : m === 't' ? t : m === 'rh' ? rh : gm3(t, rh);
-const colr = (m, v) => m === 's' || m === 't' ? cDiv(v, S.mid) : m === 'rh' ? cWet(v, 100, 10) : cWet(v, S.gmax, S.gmax / 12);
+const val = (m, z, t, rh) => m === 's' || m === 'e' ? t + z * 10 : m === 't' ? t : m === 'rh' ? rh : gm3(t, rh);
+const colr = (m, v) => m === 's' || m === 't' || m === 'e' ? cDiv(v, S.mid) : m === 'rh' ? cWet(v, 100, 10) : cWet(v, S.gmax, S.gmax / 12);
 const cloudRH = (t, rh) => rh * esat(t) / esatMix(t);        /* 0℃ より低い所は氷に対する湿度へ寄せる */
 /* 1本の柱のふし（地面→上）。[高さkm, 気温, 湿度, 線にそう風 m/s, 上向き cm/s, 東向き m/s, 北向き m/s]。地面のふしは地上10 mの風 */
 function nodes(r, i) {
@@ -41,10 +43,15 @@ function calc() {
 
 /* ---------- 断面の絵 ---------- */
 const G = { l: 44, r: 14, t: 26, rain: 36, tmp: 56, gap: 18 };
-function geo() { const W = C.sec.parentElement.clientWidth, H = W < 560 ? 230 : clamp(innerHeight - 440 - (S.live ? 64 : 0), S.live ? 160 : 230, 380); return { W, H, pw: W - G.l - G.r, ht: G.t + H + G.gap + G.rain + G.gap + G.tmp + 16 } }
-const plotH = g => Math.exp(lerp(Math.log(g.H), Math.log(g.pw / S.sec.km * TOP), S.real));
+function geo() {
+  const W = C.sec.parentElement.clientWidth; if (S.mode === 'e') { const H = W < 560 ? 250 : clamp(innerHeight - C.sec.parentElement.getBoundingClientRect().top - scrollY - G.t - 58 - 46, 225, 480); return { W, H, pw: W - G.l - G.r, ht: G.t + H + 58 } }
+  const H = W < 560 ? 230 : clamp(innerHeight - 440 - (S.live ? 64 : 0), S.live ? 160 : 230, 380); return { W, H, pw: W - G.l - G.r, ht: G.t + H + G.gap + G.rain + G.gap + G.tmp + 16 } }
+const plotH = g => S.mode === 'e' ? g.H : Math.exp(lerp(Math.log(g.H), Math.log(g.pw / S.sec.km * TOP), S.real));
 
+/* 「絵」は lib/e.js が描く */
+const picture = g => Pic.draw(g.pw, g.H, { r: S.sec, mid: S.mid, img: S.o.live ? S.raw[S.k] || null : S.img[S.k], now: S.o.live, box: S.o.box, near: apart(g.pw / S.sec.km, 100).filter(s => s.v[3] != null).map(s => ({ km: s.km, rain: s.v[3] })), seed: +S.o.t[S.k].slice(4), cloud: S.cloud, wind: S.wind, pl: S.o.live ? 0 : (CASES.find(q => q.id === S.o.id) || {}).pl || 0, nm: S.o.live || S.line.some((v, i) => v !== S.o.line[i]) ? null : (CASES.find(q => q.id === S.o.id) || {}).umi });
 function pixels(g) {
+  if (S.mode === 'e') return picture(g);
   const d = grab && grab.on ? .5 : Math.min(devicePixelRatio || 1, 2), w = Math.round(g.pw * d), h = Math.round(g.H * d), r = S.sec, m = S.mode, hot = isHot();
   const cv = el('canvas', { width: w, height: h }), x2 = cv.getContext('2d'), im = x2.createImageData(w, h), D = im.data;
   const step = m === 'rh' ? 20 : m === 'g' ? S.gmax / 6 : 5, V = new Float32Array(w * h).fill(NaN), K = new Uint8Array(w * h);
@@ -89,26 +96,26 @@ function pixels(g) {
 
 const ring = (x, a, b) => { x.beginPath(); x.arc(a, b, 5.5, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 2.4; x.strokeStyle = INK; x.stroke() };
 function drawSec() {
-  if (S.view !== 'sec') return;
+  if (S.view !== 'sec') return; TOP = S.mode === 'e' ? Pic.TOP : S.z;
   const g = geo(), x = fitCanvas(C.sec, g.W, g.ht); x.font = '12px ' + FONT; x.textBaseline = 'middle';
   if (!S.sec) { S.geo = null; x.fillStyle = INK2; x.textAlign = 'center'; x.font = '15px ' + FONT; x.fillText(S.live ? S.o ? '地図をなぞって A–B を決め、「この線で切る」' : '日付を選んで「この日の地図」' : '読みこみ中', g.W / 2, g.H / 2); return }
-  const r = S.sec, X = km => G.l + km / r.km * g.pw, ph = plotH(g), y0 = G.t + g.H, Y = z => y0 - z / TOP * ph; S.geo = { g, X, Y, ph, y0 };
+  const r = S.sec, X = km => G.l + km / r.km * g.pw, ph = plotH(g), y0 = G.t + g.H, Y = S.mode === 'e' ? z => y0 - Pic.f(z) * ph : z => y0 - z / TOP * ph; S.geo = { g, X, Y, ph, y0 };
   if (!secPix) secPix = pixels(g);
   x.fillStyle = '#fff'; x.fillRect(0, 0, g.W, g.ht); x.drawImage(secPix.cv, G.l, y0 - ph, g.pw, ph);
   const big = ph > 120;
   /* 軸 */
   x.strokeStyle = INK; x.lineWidth = 1; x.beginPath(); x.moveTo(G.l + .5, y0 - ph); x.lineTo(G.l + .5, y0 + .5); x.lineTo(G.l + g.pw, y0 + .5); x.stroke();
-  x.fillStyle = INK; x.textAlign = 'right'; if (big) for (let z = 0; z <= TOP; z += TOP > 5 ? 2 : 1) { x.fillText(z, G.l - 7, Y(z)); x.fillRect(G.l - 4, Y(z) - .5, 4, 1) }
+  x.fillStyle = INK; x.textAlign = 'right'; if (big) for (const z of S.mode === 'e' ? [0, 1, 2, 3, 5, 7, 9, 12] : Array.from({ length: TOP > 5 ? 6 : 5 }, (_, i) => i * (TOP > 5 ? 2 : 1))) { x.fillText(z, G.l - 7, Y(z)); x.fillRect(G.l - 4, Y(z) - .5, 4, 1) }
   x.textAlign = 'left'; if (big) x.fillText('高さ km', 4, y0 - ph - 14);
   const st = r.km > 1200 ? 200 : r.km > 500 ? 100 : 50; x.textAlign = 'center';
   for (let k = 0; k <= r.km; k += st) { x.fillRect(X(k) - .5, y0, 1, 4); if (X(k) < g.W - 36) x.fillText(k, X(k), y0 + 12) }
   x.textAlign = 'right'; x.fillText('km', g.W - 2, y0 + 12);
   if (big) { x.font = '11px ' + FONT; x.textAlign = 'center'; for (const [a, b, v] of secPix.lab) halo(x, String(v).replace('-', '−'), G.l + a, y0 - ph + b * ph / g.H, INK2) }
   x.font = '12px ' + FONT; x.fillStyle = INK2; x.textAlign = 'right'; const ex = ph / TOP / (g.pw / r.km);
-  x.fillText(ex > 1.5 ? `たてを横の ${Math.round(ex)} 倍に引きのばした図` : 'たても横も同じ縮尺（実物の形）', G.l + g.pw, y0 - ph - 14);
+  x.fillText(S.mode === 'e' ? '低い所ほど大きくかいた絵' : ex > 1.5 ? `たてを横の ${Math.round(ex)} 倍に引きのばした図` : 'たても横も同じ縮尺（実物の形）', G.l + g.pw, y0 - ph - 14);
   x.save(); x.beginPath(); x.rect(G.l, y0 - ph, g.pw, ph); x.clip();
   /* 風。軸と同じ縮尺で、決まった時間に空気が進む道のりを描く */
-  if (S.wind && big) {
+  if (S.wind && big && S.mode !== 'e') {
     const mpp = r.km / g.pw, dt = [10, 15, 20, 30, 60].reduce((a, b) => 25 * b * .06 / mpp <= 46 ? b : a, 10), nx = Math.max(8, Math.round(g.pw / 54)); S.dt = dt;
     for (let a = 0; a < nx; a++) for (const z of [.35, .9, 1.6, 2.4, 3.3, 4.3, 5.4, 6.6, 7.9, 9.2]) {
       const km = (a + .5) / nx * r.km, i = Math.round(km / r.km * (r.N - 1)), n = at(r, i, z); if (!n || z < r.gz[i] + .1) continue;
@@ -117,7 +124,7 @@ function drawSec() {
   } else S.dt = 0;
   /* 気球の実測 */
   S.balPts = [];
-  if (S.bal) for (const b of nearBal()) {
+  if (S.bal && S.mode !== 'e') for (const b of nearBal()) {
     for (const v of b.d) {
       const z = v[1] / 1000; if (z > TOP) continue; const w = val(S.mode, z, v[2], v[3] ?? NaN); if (Number.isNaN(w)) continue; const px = X(b.km), py = Y(z);
       x.beginPath(); x.arc(px, py, 7, 0, 7); x.fillStyle = '#fff'; x.fill(); x.beginPath(); x.arc(px, py, 5.2, 0, 7); x.fillStyle = `rgb(${colr(S.mode, w)})`; x.fill(); x.lineWidth = 1.2; x.strokeStyle = INK; x.stroke(); S.balPts.push({ x: px, y: py, b, v });
@@ -129,18 +136,22 @@ function drawSec() {
   for (const p of S.pens) {
     const now = p.k === S.k, path = () => { x.beginPath(); p.pt.forEach((q, i) => i ? x.lineTo(X(q[0]), Y(q[1])) : x.moveTo(X(q[0]), Y(q[1]))); x.stroke() }; x.lineCap = x.lineJoin = 'round';
     x.setLineDash([]); x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = now ? 8 : 6; path(); x.setLineDash(now ? [] : [7, 7]); x.strokeStyle = now ? INK : '#5a6166'; x.lineWidth = now ? 4.5 : 3; path(); x.setLineDash([]);
-    if (p.pt.length > 1) { const q = p.pt.reduce((a, b) => b[1] > a[1] ? b : a); x.font = '700 12px ' + FONT; x.textAlign = 'center'; const t = S.o.t, w = (t[0].slice(0, 8) === t[t.length - 1].slice(0, 8) ? '' : +t[p.k].slice(6, 8) + '日') + +t[p.k].slice(8) + '時の線', tx = clamp(X(q[0]), G.l + 36, G.l + g.pw - 36); let ty = Math.max(y0 - ph + 26, Y(q[1]) - 11); while (names.some(n => Math.abs(n[0] - tx) < 76 && Math.abs(n[1] - ty) < 15) && ty > y0 - ph + 12) ty -= 15; names.push([tx, ty]); halo(x, w, tx, ty) }
+    if (p.pt.length > 1) { const q = p.pt.reduce((a, b) => b[1] > a[1] ? b : a); x.font = '700 12px ' + FONT; x.textAlign = 'center'; const t = S.o.t, w = (t[0].slice(0, 8) === t[t.length - 1].slice(0, 8) ? '' : +t[p.k].slice(6, 8) + '日') + +t[p.k].slice(8) + '時の線', tx = clamp(X(q[0]), G.l + 52, G.l + g.pw - 52); let ty = Math.max(y0 - ph + 26, Y(q[1]) - 11); while (names.some(n => Math.abs(n[0] - tx) < 76 && Math.abs(n[1] - ty) < 15) && ty > y0 - ph + 12) ty -= 15; names.push([tx, ty]); halo(x, w, tx, ty) }
   }
   if (S.ruler) {
     const [a, b] = S.ruler; x.beginPath(); x.moveTo(X(a[0]), Y(a[1])); x.lineTo(X(b[0]), Y(b[1])); x.strokeStyle = '#fff'; x.lineWidth = 5; x.stroke(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
     for (const p of [a, b]) { x.beginPath(); x.arc(X(p[0]), Y(p[1]), 5, 0, 7); x.fillStyle = '#fff'; x.fill(); x.stroke() }
   }
   if (S.hit) { x.strokeStyle = 'rgba(20,24,28,.6)'; x.lineWidth = 1; x.beginPath(); x.moveTo(X(S.hit[0]), y0 - ph); x.lineTo(X(S.hit[0]), y0); x.moveTo(G.l, Y(S.hit[1])); x.lineTo(G.l + g.pw, Y(S.hit[1])); x.stroke() }
+  if (S.mode !== 'e' && !S.o.live && S.line.every((v, i) => v === S.o.line[i])) { const nm = (CASES.find(q => q.id === S.o.id) || {}).umi; if (nm) { x.font = '700 12px ' + FONT; x.textAlign = 'center'; for (const [t, f] of nm) halo(x, t, X(f * r.km), y0 - 9) } }
   x.restore();
   x.font = '700 15px ' + FONT; x.textAlign = 'left'; halo(x, 'A', G.l + 5, y0 - 12); x.textAlign = 'right'; halo(x, 'B', G.l + g.pw - 5, y0 - 12);
   /* 雨（1時間） */
-  /* 横の位置が重なる観測所は、線に近いほうだけを出す（丸と名前を1対1にする） */
-  const near = []; for (const s of nearStn().sort((a, b) => a.off - b.off)) if (near.every(n => Math.abs(X(n.km) - X(s.km)) > 46)) near.push(s);
+  if (S.mode === 'e') {                                      /* 絵では、家の下に観測した値を書く */
+    x.textAlign = 'center'; for (const s of apart(g.pw / r.km, 100)) { const a = clamp(X(s.km), G.l + 34, G.l + g.pw - 34); x.fillStyle = INK; x.font = '700 13px ' + FONT; x.fillText(s.n, a, y0 + 30); x.font = '13px ' + FONT; x.fillText(`${fx(s.v[0], 0)} ℃` + (s.v[3] ? `　雨 ${fx(s.v[3], s.v[3] < 10 ? 1 : 0)}` : ''), a, y0 + 47) }
+    return;
+  }
+  const near = apart(g.pw / r.km, 46);
   const ry = y0 + G.gap + G.rain + 4, rh = G.rain - 8, rm = Math.max(5, ...r.r, ...near.map(s => s.v[3] || 0)), rx = [5, 10, 20, 30, 50, 80, 120].find(v => v >= rm) || Math.ceil(rm);
   x.font = '12px ' + FONT; x.fillStyle = LN; x.fillRect(G.l, ry, g.pw, 1); x.fillRect(G.l, ry - rh, g.pw, 1); x.fillStyle = INK; x.textAlign = 'right'; x.fillText(rx, G.l - 6, ry - rh); x.fillText('0', G.l - 6, ry - 2);
   x.fillStyle = '#157f63'; for (let i = 0; i < r.N; i++) { const h = Math.min(1, r.r[i] / rx) * rh; if (h > .4) x.fillRect(G.l + (i - .5) / (r.N - 1) * g.pw, ry - h, g.pw / (r.N - 1) + .6, h) }
@@ -156,6 +167,8 @@ function drawSec() {
 
 /* 線のそばの観測。km=Aからの道のり、off=線からのずれkm */
 function onLine(la, lo) { const [a, b, c, d] = S.line, k = Math.cos((a + c) / 2 * Math.PI / 180), ux = (d - b) * k, uy = c - a, L = Math.hypot(ux, uy), px = (lo - b) * k, py = la - a, f = (px * ux + py * uy) / L / L; return { f, km: f * hav(a, b, c, d), off: Math.abs(px * uy - py * ux) / L * 111.2 } }
+/* 横の位置が重なる観測所は、線に近いほうだけを出す（丸や家と、名前を1対1にする） */
+const apart = (pp, gap) => { const o = []; for (const s of nearStn().sort((a, b) => a.off - b.off)) if (o.every(n => Math.abs(n.km - s.km) * pp > gap)) o.push(s); return o };
 const nearStn = () => { const k = S.o.t[S.k]; return Object.entries(S.o.obs).map(([id, s]) => ({ id, n: s.n, v: s.d[k], ...onLine(s.la, s.lo) })).filter(s => s.v && s.f >= 0 && s.f <= 1 && s.off <= 45).sort((a, b) => a.km - b.km) };
 const nearBal = () => { const k = S.o.t[S.k]; return Object.entries(S.o.snd).map(([id, s]) => ({ id, n: s.n, d: s.d[k], ...onLine(s.la, s.lo) })).filter(s => s.d && s.f >= 0 && s.f <= 1 && s.off <= 90) };
 
@@ -169,13 +182,19 @@ function field(o, k, name) {                                /* 気温・雨の�
   }
   q.putImageData(I, 0, 0); return cv;
 }
+const LAND = {}; /* 陸の形（海岸線をつないだもの）は ugoki と同じ作り。色だけの地図にする */
+function colorMap(m, im) {
+  const c = el('canvas', { width: m.W, height: m.H }), g = c.getContext('2d'); g.fillStyle = '#86b4d1'; g.fillRect(0, 0, m.W, m.H); g.fillStyle = '#a9bf88'; g.fill(landOf(m), 'evenodd');
+  const w = Math.min(im.width, 700), h = Math.round(w * im.height / im.width), k = el('canvas', { width: w, height: h }), q = k.getContext('2d', { willReadFrequently: true }); q.drawImage(im, 0, 0, w, h); const I = q.getImageData(0, 0, w, h), D = I.data;
+  for (let i = 0; i < D.length; i += 4) { const a = clamp((D[i] - 70) / 110, 0, 1); D[i] = D[i + 1] = D[i + 2] = 226 + 29 * a; D[i + 3] = 250 * Math.pow(a, .8) } q.putImageData(I, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(k, 0, 0, m.W, m.H); return c;
+}
 function drawMap() {
   const o = S.o; if (!o) return;
-  gm = new GMap(o.box).fit($('#mwrap').clientWidth, innerWidth <= 900 ? 420 : Math.max(300, innerHeight - 235)); const g = fitCanvas(C.map, Math.round(gm.W), Math.round(gm.H)), k = o.t[S.k];
+  gm = new GMap(o.box).fit($('#mwrap').clientWidth, innerWidth <= 900 ? 420 : Math.max(280, innerHeight - $('#mwrap').getBoundingClientRect().top - scrollY - 46)); const g = fitCanvas(C.map, Math.round(gm.W), Math.round(gm.H)), k = o.t[S.k];
   const im = S.img[S.k], sat = S.bg === 'sat' && im; g.fillStyle = '#eef1f2'; g.fillRect(0, 0, gm.W, gm.H); g.imageSmoothingEnabled = true;
-  if (sat) g.drawImage(im, 0, 0, gm.W, gm.H); else if (S.bg !== 'sat') g.drawImage(field(o, S.k, S.bg), 0, 0, gm.W, gm.H);
-  gm.grid(g, sat ? 'rgba(255,255,255,.22)' : 'rgba(20,24,28,.14)', sat ? 'rgba(255,255,255,.85)' : INK2);
-  gm.coast(g, sat ? '#ffcf4a' : '#3d454b', sat ? 1.1 : 1);
+  if (sat) { const key = [S.o.id, S.o.title, S.k, gm.W].join(); if (LAND.key !== key || LAND.im !== im) Object.assign(LAND, { key, im, c: colorMap(gm, im) }); g.drawImage(LAND.c, 0, 0) } else if (S.bg !== 'sat') g.drawImage(field(o, S.k, S.bg), 0, 0, gm.W, gm.H);
+  gm.grid(g, 'rgba(20,24,28,.14)', INK2);
+  gm.coast(g, '#4d6b4a', 1);
   g.textBaseline = 'middle';
   C.map.style.touchAction = NW() && S.line ? 'pan-y' : 'none';
   if (S.iso) {
@@ -183,7 +202,7 @@ function drawMap() {
     for (let lv = 920; lv <= 1068; lv += 4) {
       let one = null; g.beginPath();
       contour(o.nx, o.ny, i => o.sfc('p', S.k, i), lv, (a, b) => { g.moveTo(X(a[0]), Y(a[1])); g.lineTo(X(b[0]), Y(b[1])); if (!one && a[0] > o.nx * .15 && a[0] < o.nx * .85 && a[1] > o.ny * .1 && a[1] < o.ny * .9) one = a });
-      g.strokeStyle = sat ? 'rgba(255,255,255,.88)' : INK; g.lineWidth = lv % 20 ? 1 : 2.2; g.stroke(); if (one && lv % 8 === 0 && !lab.some(l => Math.hypot(l[1] - X(one[0]), l[2] - Y(one[1])) < 24)) lab.push([lv, X(one[0]), Y(one[1])]);
+      g.strokeStyle = 'rgba(20,24,28,.8)'; g.lineWidth = lv % 20 ? 1 : 2.2; g.stroke(); if (one && lv % 8 === 0 && !lab.some(l => Math.hypot(l[1] - X(one[0]), l[2] - Y(one[1])) < 24)) lab.push([lv, X(one[0]), Y(one[1])]);
     }
     g.font = '11px ' + FONT; g.textAlign = 'center'; for (const l of lab) halo(g, l[0], l[1], l[2]);
   }
@@ -196,7 +215,7 @@ function drawMap() {
       if (used.some(u => Math.abs(u[0] - x) < 30 && Math.abs(u[1] - y) < 15)) continue; used.push([x, y]); g.font = '700 13px ' + FONT; g.textAlign = 'left'; halo(g, fx(v[0], 0), x + 6, y - 1);
     }
   }
-  if (S.bal) for (const s of Object.values(o.snd)) { if (!s.d[k]) continue; const [x, y] = gm.xy(s.la, s.lo); g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x, y + 2); g.lineWidth = 1.8; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.arc(x, y - 9, 5.5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.stroke() }
+  if (S.bal && S.mode !== 'e' && !GD()) for (const s of Object.values(o.snd)) { if (!s.d[k]) continue; const [x, y] = gm.xy(s.la, s.lo); g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x, y + 2); g.lineWidth = 1.8; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.arc(x, y - 9, 5.5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.stroke() }
   if (S.bg === 'sat' && !im && o.live) { g.font = '13px ' + FONT; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; halo(g, im === null ? '雲画像は、いまから1日半前まで' : im === false ? 'この時刻の雲画像は読めない' : '雲画像を読みこみ中', gm.W - 8, 18, INK2) }
   if (S.line) {
     const a = gm.xy(S.line[0], S.line[1]), b = gm.xy(S.line[2], S.line[3]); g.lineCap = 'round'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
@@ -236,7 +255,7 @@ function showStn([id, s]) {
 /* ---------- 断面の上での操作 ---------- */
 drag(C.sec, e => {
   if (e.type === 'leave' && e.e.pointerType !== 'mouse') return;
-  if (!S.sec || !S.geo || S.view !== 'sec') return; const { g, ph, y0 } = S.geo, r = S.sec, pt = [clamp((e.x - G.l) / g.pw, 0, 1) * r.km, clamp((y0 - e.y) / ph, 0, 1) * TOP];
+  if (!S.sec || !S.geo || S.view !== 'sec') return; const { g, ph, y0 } = S.geo, r = S.sec, pt = [clamp((e.x - G.l) / g.pw, 0, 1) * r.km, S.mode === 'e' ? Pic.inv((y0 - e.y) / ph) : clamp((y0 - e.y) / ph, 0, 1) * TOP];
   if (S.tool === 'pen') { if (e.type === 'down') S.pens.push({ k: S.k, pt: [pt] }); else if (e.type === 'move' && S.pens.length) S.pens[S.pens.length - 1].pt.push(pt); else if (e.type === 'up') S.pens = S.pens.filter(p => p.pt.length > 3) }
   else if (S.tool === 'ruler') { if (e.type === 'down') S.ruler = [pt, pt]; else if (e.type === 'move' && S.ruler) S.ruler[1] = pt }
   S.hit = e.type === 'leave' || e.e.type === 'pointercancel' || (S.tool === 'pen' && e.type !== 'hover') ? null : pt; readout(e); drawSec();
@@ -248,10 +267,11 @@ function glAB() { const c = el('canvas', { width: C.gl.width, height: C.gl.heigh
 function readout(e) {
   const r = S.sec, o = $('#read'); if (!r) { o.textContent = ''; return }
   if (S.tool === 'ruler' && S.ruler) { const [a, b] = S.ruler, dx = Math.abs(a[0] - b[0]), dz = Math.abs(a[1] - b[1]); o.textContent = `横 ${fx(dx, 0)} km　高さ ${fx(dz)} km　かたむき ${slope(S.ruler)}`; return }
-  if (!S.hit) { o.textContent = `${MODES[S.mode][0]}＝${MODES[S.mode][1]}`; return }
+  if (!S.hit) { o.textContent = S.mode === 'e' && S.view !== '3d' ? '' : `${MODES[MK()][0]}＝${MODES[MK()][1]}`; return }
   const i = Math.round(S.hit[0] / r.km * (r.N - 1)), bp = e && (S.balPts || []).find(p => Math.hypot(p.x - e.x, p.y - e.y) < 10);
   if (bp) { const v = bp.v, m = at(r, i, v[1] / 1000); o.textContent = `${bp.b.n}の気球（観測）　高さ ${fx(v[1] / 1000, 2)} km　${fx(v[2])} ℃　湿度 ${fx(v[3], 0)} %　｜　同じ高さの計算の値　${m ? fx(m[1]) : '—'} ℃　湿度 ${m ? fx(m[2], 0) : '—'} %`; return }
   const n = at(r, i, S.hit[1]), [km, z] = S.hit; if (!n) { o.textContent = `Aから ${fx(km, 0)} km　地面の中（標高 ${fx(r.gz[i] * 1000, 0)} m）`; return }
+  if (S.mode === 'e') { o.textContent = `Aから ${fx(km, 0)} km　高さ ${fx(z)} km　気温 ${fx(n[1])} ℃　風 ${dirName(Math.atan2(-n[5], -n[6]) * 180 / Math.PI)} ${fx(Math.hypot(n[5], n[6]), 0)} m/s`; return }
   o.textContent = `Aから ${fx(km, 0)} km　高さ ${fx(z)} km　気温 ${fx(n[1])} ℃（海面まで下ろすと ${fx(n[1] + z * 10)} ℃）　湿度 ${fx(n[2], 0)} %${n[1] < 0 ? `（氷に対して ${fx(Math.min(100, n[2] * esat(n[1]) / (6.112 * Math.exp(22.46 * n[1] / (n[1] + 272.62)))), 0)} %）` : ''}　水蒸気 ${fx(gm3(n[1], n[2]))} g/m³　風 ${dirName(Math.atan2(-n[5], -n[6]) * 180 / Math.PI)} ${fx(Math.hypot(n[5], n[6]), 0)} m/s（線にそって ${n[3] >= 0 ? 'B' : 'A'} へ ${fx(Math.abs(n[3]), 0)} m/s）・${n[4] >= 0 ? '上' : '下'}へ ${fx(Math.abs(n[4]), 0)} cm/s`;
 }
 
@@ -260,9 +280,9 @@ function legend() {
   const hot = isHot(), w = 160, g = fitCanvas($('#lgc'), w, 34), a = hot ? S.mid - 24 : 0, b = hot ? S.mid + 24 : S.mode === 'rh' ? 100 : S.gmax, st = hot ? 10 : S.mode === 'rh' ? 20 : S.gmax / 3; g.font = '11px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'top';
   for (let i = 0; i < w - 20; i++) { g.fillStyle = `rgb(${colr(S.mode, lerp(a, b, (i + .5) / (w - 20)))})`; g.fillRect(10 + i, 2, 1.2, 13) }
   g.fillStyle = INK; for (let v = Math.ceil(a / st) * st; v <= b; v += st) { const x = 10 + (v - a) / (b - a) * (w - 20); g.fillRect(x - .5, 15, 1, 4); g.fillText(String(v).replace('-', '−'), x, 20) }
-  $('#lgc').style.display = S.view === '3d' ? 'none' : '';
+  $('#lgc').style.display = S.view === '3d' || S.mode === 'e' ? 'none' : ''; $('#midw').style.display = S.mode === 'e' && S.view !== '3d' ? 'none' : '';
   $('#midw').style.visibility = hot || S.view === '3d' ? 'visible' : 'hidden'; $('#mid').value = S.mid; $('#midv').textContent = String(S.mid).replace('-', '−') + ' ℃';
-  $('#lgt').textContent = S.view === '3d' ? `青い山＝下ろした気温が ${S.mid} ℃ より低い空気。すじは高さ 1 km ごと。高さは横の ${dome ? dome.ex : 110} 倍` : `色＝${MODES[S.mode][0]} ${MODES[S.mode][2]}` + (S.cloud ? (isHot() ? '　白' : '　線でかこんだ所') + '＝雲がありそうな所' : '') + (S.dt ? `　矢印＝${S.dt} 分間に線にそって進む道のり` : '') + '　○＝観測した値';
+  $('#lgt').textContent = S.view === '3d' ? `青い山＝下ろした気温が ${S.mid} ℃ より低い空気。すじは高さ 1 km ごと。高さは横の ${dome ? dome.ex : 110} 倍` : S.mode === 'e' ? (S.o && S.o.live && !S.raw[S.k] ? '雲は計算の湿度から' : '雲の高さはひまわりの観測から') + '、冷たい空気・雨・矢印は計算と観測からかいた絵。雲のこまかい形は本物とちがう。家の下の数は観測した気温と1時間の雨（mm）' : `色＝${MODES[S.mode][0]} ${MODES[S.mode][2]}` + (S.cloud ? (isHot() ? '　白' : '　線でかこんだ所') + '＝雲がありそうな所' : '') + (S.dt ? `　矢印＝${S.dt} 分間に線にそって進む道のり` : '') + '　○＝観測した値';
 }
 function src() {
   const e = $('#src'), A = (t, u) => el('a', { href: u, target: '_blank', rel: 'noopener' }, t); e.textContent = '';
@@ -272,7 +292,7 @@ function src() {
 
 /* ---------- 全体 ---------- */
 let raf = 0; const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; all() }) };
-function all() { if (!S.o) return; if (S.line && S.o.section) calc(); $('#when').textContent = T10.ja(S.o.t[S.k]); $('#tm').max = S.o.t.length - 1; $('#tm').value = S.k; drawMap(); paint(); legend(); readout(); src(); const p = S.pick && S.o.obs[S.pick]; if (p) showStn([S.pick, p]); else $('#mread').textContent = S.line ? 'A と B は動かせる。白い丸を押すと観測した値' : '' }
+function all() { if (!S.o) return; if (S.line && S.o.section) calc(); $('#when').textContent = T10.ja(S.o.t[S.k]); $('#tm').max = S.o.t.length - 1; $('#tm').value = S.k; drawMap(); paint(); legend(); readout(); src(); const p = S.pick && S.o.obs[S.pick]; if (p) showStn([S.pick, p]); else $('#mread').textContent = S.line ? GD() ? (S.stn ? '丸の横の数は、観測した気温（℃）' : '') : '丸の横の数は、観測した気温（℃）。A と B は動かせる。丸を押すと、ほかの値も出る' : '' }
 function paint() {
   $('#rec').disabled = !S.sec;
   const d3 = S.view === '3d'; C.sec.style.display = d3 ? 'none' : 'block'; C.gl.style.display = d3 ? 'block' : 'none'; $('#ga').hidden = $('#gb').hidden = !d3; if (!d3) { drawSec(); return }
@@ -282,7 +302,7 @@ function paint() {
 }
 function setMid() {
   if (!S.sec) return; let g = 0; for (let i = 0; i < S.sec.nl * S.sec.N; i++) g = Math.max(g, gm3(S.sec.t[i], S.sec.rh[i])); S.gmax = [6, 12, 18, 24].find(v => v >= g) || 30;
-  let a = 1e9, b = -1e9; for (let i = 0; i < S.sec.N; i++) { const v = S.sec.t2[i] + (S.mode === 't' ? 0 : S.sec.gz[i] * 10); a = Math.min(a, v); b = Math.max(b, v) } S.mid = S.mids[S.mode] ?? clamp(Math.round((a + b) / 2), -30, 45) }
+  let a = 1e9, b = -1e9; for (let i = 0; i < S.sec.N; i++) { const v = S.sec.t2[i] + (S.mode === 't' ? 0 : S.sec.gz[i] * 10); a = Math.min(a, v); b = Math.max(b, v) } S.mid = S.mids[MK()] ?? clamp(Math.round((a + b) / 2), -30, 45) }
 async function openCase(id) {
   err(''); S.live = false; $('#livebar').hidden = true; $('#when').textContent = '読みこみ中'; stop();
   try {
@@ -294,12 +314,12 @@ async function openCase(id) {
 }
 const ymd = k => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`, busy = t => { $('#lmsg').textContent = t; $('#lgo').disabled = !!t };
 function openLive() {
-  stop(); err(''); Object.assign(S, { live: true, o: null, sec: null, line: null, img: [], view: 'sec', pens: [], ruler: null, pick: null }); C.map.width = C.map.width; $('#mread').textContent = $('#read').textContent = ''; vw.firstChild.click(); $('#livebar').hidden = false; $('#ld').min = Live.FROM; $('#ld').max = ymd(T10.now()); if (!$('#ld').value) $('#ld').value = ymd(T10.add(T10.now(), -24)); $('#when').textContent = ''; paint(); src();
+  stop(); err(''); Object.assign(S, { live: true, o: null, sec: null, line: null, img: [], raw: [], view: 'sec', pens: [], ruler: null, pick: null }); C.map.width = C.map.width; $('#mread').textContent = $('#read').textContent = ''; look('e'); $('#livebar').hidden = false; $('#ld').min = Live.FROM; $('#ld').max = ymd(T10.now()); if (!$('#ld').value) $('#ld').value = ymd(T10.add(T10.now(), -24)); $('#when').textContent = ''; paint(); src();
 }
 async function liveMap() {
   const d = $('#ld').value; if (!d) return; if (d < Live.FROM || d > ymd(T10.now())) { err('取りよせられるのは 2021年3月25日から今日まで'); return }
   err(''); busy('地図を取りよせている（昔の日は1分ほどかかる）');
-  try { const o = await Live.map(d); if (!S.live) return; Object.assign(S, { o, sec: null, img: [], pens: [], ruler: null, hit: null, pick: null, k: Math.min(o.t.length - 1, 9) }); all(); $('#lsec').disabled = !S.line; busy(''); liveSat(o) } catch (x) { busy(''); err(x.message) }
+  try { const o = await Live.map(d); if (!S.live) return; Object.assign(S, { o, sec: null, img: [], raw: [], pens: [], ruler: null, hit: null, pick: null, k: Math.min(o.t.length - 1, 9) }); all(); $('#lsec').disabled = !S.line; busy(''); liveSat(o) } catch (x) { busy(''); err(x.message) }
 }
 /* いまのひまわりの画像は暗いので、明るさをのばす（どの時刻も同じ式） */
 function bright(c) { const o = el('canvas', { width: c.width, height: c.height }), g = o.getContext('2d'); g.drawImage(c, 0, 0); const I = g.getImageData(0, 0, o.width, o.height), D = I.data; for (let i = 0; i < D.length; i += 4) D[i] = D[i + 1] = D[i + 2] = (D[i] - 28) / 177 * 255; g.putImageData(I, 0, 0); return o }
@@ -307,8 +327,8 @@ async function liveSat(o) {
   let T; try { T = new Set(await Hima.times()) } catch (_) { if (S.o === o) { S.img = o.t.map(() => false); drawMap() } return }
   if (S.o !== o) return; S.img = o.t.map(t => T.has(Hima.utc(t)) ? undefined : null); drawMap();
   for (const i of [...o.t.keys()].filter(i => S.img[i] === undefined).sort((a, b) => Math.abs(a - S.k) - Math.abs(b - S.k))) {
-    let f; try { f = bright(await Hima.frame(Hima.utc(o.t[i]), o.box, 760)) } catch (_) { f = false }
-    if (S.o !== o) return; S.img[i] = f; if (i === S.k) drawMap();
+    let f, w; try { w = await Hima.frame(Hima.utc(o.t[i]), o.box, 760); f = bright(w) } catch (_) { f = false }
+    if (S.o !== o) return; S.img[i] = f; S.raw[i] = f ? w : null; if (i === S.k) { drawMap(); if (S.mode === 'e') { secPix = null; drawSec(); legend() } }
   }
 }
 async function liveSec() {
@@ -330,27 +350,45 @@ $('#lgo').onclick = liveMap; $('#lsec').onclick = liveSec;
 let timer = 0; const go = k => { if (!S.o) return; S.k = clamp(k, 0, S.o.t.length - 1); S.hit = null; later() }, stop = () => { clearInterval(timer); timer = 0; $('#play').textContent = '再生' };
 $('#prev').onclick = () => { stop(); go(S.k - 1) }; $('#next').onclick = () => { stop(); go(S.k + 1) }; $('#tm').oninput = e => { stop(); go(+e.target.value) };
 $('#play').onclick = () => { if (timer) return stop(); if (!S.o) return; if (S.k === S.o.t.length - 1) go(0); $('#play').textContent = '止める'; timer = setInterval(() => S.k >= S.o.t.length - 1 ? stop() : go(S.k + 1), S.live ? 450 : 900) };
-$('#mid').oninput = e => { S.mid = S.mids[S.mode] = +e.target.value; secPix = null; paint(); legend(); if (S.bg === 't2') drawMap() };
+$('#mid').oninput = e => { S.mid = S.mids[MK()] = +e.target.value; secPix = null; paint(); legend(); if (S.bg === 't2') drawMap() };
 
 /* 操作の部品 */
-$('#mctl').append(seg([['sat', '雲画像'], ['t2', '気温'], ['r', '雨']], S.bg, k => { S.bg = k; drawMap() }), ck('等圧線', S.iso, v => { S.iso = v; drawMap() }), ck('観測した気温', S.stn, v => { S.stn = v; drawMap() }));
-const vw = seg([['sec', '断面'], ['3d', '立体']], S.view, k => { if (k === '3d' && (S.live || !S.o)) { vw.set('sec'); err('立体は、用意してある事例だけで見られる'); return } err(''); if (k === '3d' && S.mode !== 's') { S.mode = 's'; md.set('s'); setMid(); secPix = null } S.view = k; for (const n of [md, tl, cks, tr]) n.style.display = k === '3d' ? 'none' : ''; undo.style.visibility = k !== '3d' && S.tool === 'pen' ? '' : 'hidden'; all() });
-const md = seg(Object.entries(MODES).map(([k, v]) => [k, v[0]]), S.mode, k => { S.mode = k; if (k === 's' || k === 't') setMid(); secPix = null; all() });
+const mb = seg([['sat', '雲画像'], ['t2', '気温'], ['r', '雨']], S.bg, k => { S.bg = k; drawMap() }), isoC = ck('等圧線', S.iso, v => { S.iso = v; drawMap() }), stnC = ck('観測した気温', S.stn, v => { S.stn = v; drawMap() });
+$('#mctl').append(mb, isoC, stnC);
+/* 見方は3つ。絵（はじめ）・色の図・立体。色の図のときだけ、こまかい操作を出す */
+let look3 = 'e';
+function look(k) {
+  if (k === '3d' && (S.live || !S.o)) { vw.set(look3); err('立体は、用意してある事例だけで見られる'); return } err(''); look3 = k; vw.set(k); S.view = k === '3d' ? '3d' : 'sec';
+  if (k === 'e' || k === '3d') S.mode = 'e'; else if (S.mode === 'e') { S.mode = 's'; md.set('s') } setMid(); secPix = null; parts(); S.o ? all() : paint();
+}
+function parts() { const c = look3 === 'c' && !GD(), d3 = look3 === '3d'; for (const n of [md, cks, tr]) n.style.display = c ? '' : 'none'; tl.style.display = d3 || (GD() && look3 === 'c') ? 'none' : ''; undo.style.visibility = !d3 && S.tool === 'pen' ? '' : 'hidden' }
+const vw = seg([['e', '絵'], ['c', '色の図'], ['3d', '立体']], 'e', look);
+const md = seg(Object.entries(MODES).filter(([k]) => k !== 'e').map(([k, v]) => [k, v[0]]), S.mode, k => { S.mode = k; if (k === 's' || k === 't') setMid(); secPix = null; all() });
 const cks = el('span', { class: 'row' }, ck('雲', S.cloud, v => { S.cloud = v; secPix = null; all() }), ck('風', S.wind, v => { S.wind = v; all() }), ck('気球', S.bal, v => { S.bal = v; all() }));
-const tl = seg([['look', '値を読む'], ['ruler', 'はかる'], ['pen', '線を引く']], S.tool, k => { S.tool = k; C.sec.style.touchAction = k === 'look' ? 'pan-y' : 'none'; if (k !== 'ruler') S.ruler = null; S.hit = null; undo.style.visibility = k === 'pen' ? '' : 'hidden'; drawSec(); readout() });
-const tr = seg([['10', '10 km'], ['4', '4 km'], ['real', '実物']], '10', k => { const to = k === 'real' ? 1 : 0, f = S.real, t0 = performance.now(); TOP = k === '4' ? 4 : 10; secPix = null; if (!S.sec || f === to) { S.real = to; drawSec(); legend(); return } const st = t => { const u = clamp((t - t0) / 1400, 0, 1); S.real = lerp(f, to, u * u * (3 - 2 * u)); drawSec(); u < 1 ? requestAnimationFrame(st) : legend() }; requestAnimationFrame(st) });
-const undo = el('button', { type: 'button', style: 'visibility:hidden', on: { click() { S.pens.pop(); drawSec() } } }, '1本消す');
-$('#sctl').append(vw, md, tl, undo); $('.lg').append(cks, tr);
+const tl = seg([['look', '値を読む'], ['ruler', 'はかる'], ['pen', '線をかく']], S.tool, k => { S.tool = k; C.sec.style.touchAction = k === 'look' ? 'pan-y' : 'none'; if (k !== 'ruler') S.ruler = null; S.hit = null; undo.style.visibility = k === 'pen' ? '' : 'hidden'; drawSec(); readout() });
+const tr = seg([['10', '10 km'], ['4', '4 km'], ['real', '実物']], '10', k => { const to = k === 'real' ? 1 : 0, f = S.real, t0 = performance.now(); S.z = k === '4' ? 4 : 10; secPix = null; if (!S.sec || f === to) { S.real = to; drawSec(); legend(); return } const st = t => { const u = clamp((t - t0) / 1400, 0, 1); S.real = lerp(f, to, u * u * (3 - 2 * u)); drawSec(); u < 1 ? requestAnimationFrame(st) : legend() }; requestAnimationFrame(st) });
+const undo = el('button', { type: 'button', style: 'visibility:hidden', on: { click() { S.pens.pop(); drawSec() } } }, '1つ消す');
+vw.dataset.u = 'view'; tl.dataset.u = undo.dataset.u = 'tool'; $('#sctl').append(vw, md, tl, undo); $('.lg').append(cks, tr); parts();
 $('#rec').onclick = () => {
   if (!S.o || !S.sec) return; const L = S.line, r = S.ruler; S.hit = null; all();
-  record({ title: `前線の断面　${T10.ja(S.o.t[S.k])}`, lines: [`A 北緯${fx(L[0])}° 東経${fx(L[1])}°　→　B 北緯${fx(L[2])}° 東経${fx(L[3])}°（${fx(S.sec.km, 0)} km）`, (S.view === '3d' ? '立体' : '色: ' + MODES[S.mode][0]) + (isHot() ? `　境目 ${S.mid} ℃` : '') + (r ? `　はかった長さ: 横 ${fx(Math.abs(r[0][0] - r[1][0]), 0)} km・高さ ${fx(Math.abs(r[0][1] - r[1][1]))} km・かたむき ${slope(r)}` : ''), $('#lgt').textContent], images: [C.map, S.view === '3d' ? glAB() : C.sec], src: $('#src').textContent, file: '断面_' + S.o.t[S.k] });
+  record({ title: `空の断面　${T10.ja(S.o.t[S.k])}`, lines: [`A 北緯${fx(L[0])}° 東経${fx(L[1])}°　→　B 北緯${fx(L[2])}° 東経${fx(L[3])}°（${fx(S.sec.km, 0)} km）`, (S.view === '3d' ? '立体' : S.mode === 'e' ? '絵' : '色: ' + MODES[S.mode][0]) + (isHot() ? `　境目 ${S.mid} ℃` : '') + (r ? `　はかった長さ: 横 ${fx(Math.abs(r[0][0] - r[1][0]), 0)} km・高さ ${fx(Math.abs(r[0][1] - r[1][1]))} km・かたむき ${slope(r)}` : ''), $('#lgt').textContent], images: [C.map, S.view === '3d' ? glAB() : C.sec], src: $('#src').textContent, file: '断面_' + S.o.t[S.k] });
 };
 
 /* 事例の一覧 */
 const sel = $('#case'), grp = {};
-for (const q of window.CASES) (grp[q.grp] = grp[q.grp] || el('optgroup', { label: q.grp })).append(el('option', { value: q.id }, q.title + (q.book ? `　教科書 ${q.book}` : '')));
+for (const q of window.CASES) (grp[q.grp] = grp[q.grp] || el('optgroup', { label: q.grp })).append(el('option', { value: q.id }, q.title));
 sel.append(...Object.values(grp), el('optgroup', { label: '自分で選ぶ' }, el('option', { value: 'live' }, '好きな日を取りよせる（2021年3月25日〜今日）')));
 sel.onchange = () => { try { const u = new URL(location); u.searchParams.set('c', sel.value); history.replaceState(null, '', u) } catch (_) { } sel.value === 'live' ? openLive() : openCase(sel.value) };
 let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { secPix = null; S.o ? later() : paint() }, 120) });
 addEventListener('keydown', e => { if (e.target.matches('select,textarea,input:not([type=checkbox])') || $('dialog[open]')) return; if (e.key === 'ArrowLeft') { stop(); go(S.k - 1) } if (e.key === 'ArrowRight') { stop(); go(S.k + 1) } });
-{ const q = new URL(location).searchParams.get('c'); sel.value = [...sel.options].some(o => o.value === q) ? q : window.CASES[0].id; sel.onchange() }
+/* おすすめの手順から場面を作る。{c:事例, k:時刻の番号, view:'e'|'c'|'3d', mode, tool, bg, iso, stn, play, line} */
+async function setScene(a) {
+  stop(); if (a.c && (!S.o || S.o.id !== a.c || S.live)) { sel.value = a.c; await openCase(a.c) }
+  if (a.line) { S.line = [...a.line]; S.pens = [] } if (a.k != null) S.k = clamp(a.k, 0, S.o.t.length - 1);
+  if (a.view) look(a.view); if (a.mode) { S.mode = a.mode; md.set(a.mode); setMid(); secPix = null }
+  S.z = a.z || 10; S.wind = a.wind !== false; secPix = null;
+  if (a.tool) tl.querySelector(`[data-k="${a.tool}"]`).click(); if (a.bg) mb.querySelector(`[data-k="${a.bg}"]`).click();
+  for (const [k, e] of [['iso', isoC], ['stn', stnC]]) if (a[k] != null) { S[k] = a[k]; $('input', e).checked = a[k] }
+  all(); if (a.play) $('#play').click();
+}
+(async () => { const q = new URL(location).searchParams, r = q.get('r'), c = q.get('c'); if (!r) { sel.value = [...sel.options].some(o => o.value === c) ? c : window.CASES[0].id; sel.onchange() } await Guide.run({ set: setScene, rec: () => $('#rec').click() }) })();

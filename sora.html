@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>空のようす</title>
+<link rel="stylesheet" href="lib/base.css">
+<style>
+#bar{min-height:38px}
+#when{font-size:19px;font-weight:700;white-space:nowrap}
+#pl:empty{display:none}
+body.free #pl{flex:1 0 100%;order:1;margin-top:-4px}
+#more{position:relative}
+#more>div{position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:min(330px,92vw);display:grid;gap:8px;box-shadow:none}
+#err{margin:8px 0 0}
+label.bt{display:inline-flex;align-items:center;border:1px solid #b9bec1;border-radius:var(--r);padding:5px 12px;min-height:38px;background:var(--sf);cursor:pointer}
+label.bt:hover,label.bt:focus-within{border-color:var(--ink)}
+label.pri2{background:var(--on);color:var(--onf);border-color:var(--on)}
+.vw{margin-top:8px;display:grid;gap:8px;align-items:start}
+.vw .card{min-width:0}
+.cap a{color:inherit}
+.cap{color:var(--ink2);font-size:13px;line-height:1.45;margin:4px 0 0}
+#v-sora{grid-template-columns:auto minmax(0,1fr)}
+#v-kaze{grid-template-rows:auto 1fr}
+#v-kaze>.fc{width:322px;grid-row:1/3;grid-column:2}
+#v-kaze>.kd{width:306px;grid-row:1/3;grid-column:3}
+#v-kaze>.kt{grid-row:2;grid-column:1}
+#v-shashin{grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto 1fr}
+#v-shashin>.pc{grid-column:3;grid-row:1/3}
+#v-shashin>.pr{grid-column:1/3;grid-row:2}
+#v-shashin.one{grid-template-columns:auto minmax(0,1fr)}
+#v-shashin.one>.pc{grid-column:2}
+#v-shashin.one>.pr{grid-column:1}
+#v-namae{grid-template-columns:auto minmax(0,1fr)}
+#sky{margin:auto}
+#sc1,#sc2,#pnt,#sym{touch-action:auto}
+.mks{display:flex;flex-wrap:wrap;gap:2px 9px}
+.mks>span{white-space:nowrap}
+.mk{display:inline-block;width:15px;height:15px;border:2px solid var(--ink);border-radius:50%;background:#fff;vertical-align:-2px;margin-right:4px}
+.mk.f{background:var(--ink)}
+.mk.h{background:linear-gradient(90deg,var(--ink) 50%,#fff 50%)}
+.up{display:flex;gap:10px;align-items:flex-start}
+.up>.sc{flex:1 1 0;min-width:0}
+.ans{display:grid;gap:8px;margin-top:8px}
+.ans .l{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.ans .l>b{min-width:3.2em}
+.cc .seg{flex:0 1 auto}
+.cc .seg button{padding:4px 0;width:38px;min-height:38px;font-size:17px}
+.tb{font-size:14px;background:#fff}
+.tb th,.tb td{padding:3px 8px;text-align:center;white-space:nowrap}
+.tb tr.on td,.tb tr.on th{background:#e2e6e7}
+.tb tbody tr{cursor:pointer}
+.tb .o{border-left:2px solid var(--ink)}
+.tb.wd .o td,.tb.wd .o th{border-top:2px solid var(--ink)}
+.tb.wd .on{background:#e2e6e7}
+.tb.wd td,.tb.wd thead th{cursor:pointer;min-width:62px}
+.fl{display:grid;gap:0;border:1px solid var(--ln);border-radius:var(--r);overflow:hidden}
+.fl button{border:0;border-radius:0;border-bottom:1px solid var(--ln2);display:grid;grid-template-columns:34px 1fr;gap:4px;text-align:left;padding:3px 8px;min-height:32px;font-size:14px;line-height:1.35;align-items:center}
+.fl button:last-child{border-bottom:0}
+.fl button b{text-align:center;font-size:16px}
+.fl button[aria-pressed=true]{background:var(--on);color:var(--onf)}
+#dial{margin:auto;cursor:pointer;touch-action:manipulation}
+.sy{display:flex;align-items:center;gap:12px;margin-top:4px;min-height:84px}
+.smp{display:flex;gap:6px;flex-wrap:wrap}
+.smp button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;min-height:0;line-height:0}
+.smp button[aria-pressed=true]{border-color:var(--ink)}
+.smp img{width:66px;height:50px;object-fit:cover;display:block}
+.sec{display:grid;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--ln2);margin-bottom:8px}
+.sec:last-child{border:0;margin:0;padding:0}
+.sec .l{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
+#v-shashin .cc .seg button{width:33px}
+#pic,#pnt{margin:auto}
+#t{flex:1;min-width:120px}
+.fl.nm button{grid-template-columns:104px 112px 1fr;min-height:37px}
+.fl.nm b{text-align:left;font-size:16px;line-height:1.2}
+.fl.nm b i{display:block;font-style:normal;font-weight:400;font-size:12px}
+#nms{margin-top:6px;gap:5px}
+#nms button{width:calc(20% - 4px);background:#fff;border-color:var(--ln)}
+#nms button[aria-pressed=true]{border-color:var(--ink)}
+#nms img{width:100%;height:auto;aspect-ratio:16/9}
+#nms span{display:block;font-size:12px;line-height:1.5;white-space:nowrap}
+#nms .o{border-top:1px solid var(--ink);font-weight:700}
+@media(max-width:900px){
+.vw,#v-sora,#v-shashin,#v-namae{grid-template-columns:minmax(0,1fr)}
+#v-shashin>.pc,#v-shashin>.pr,#v-shashin.one>.pc,#v-shashin.one>.pr{grid-column:1;grid-row:auto}
+#v-kaze{grid-template-columns:minmax(0,1fr)!important}
+#v-kaze>.fc,#v-kaze>.kd,#v-kaze>.kt{width:auto;grid-row:auto;grid-column:1}
+#v-kaze>.kt{order:3}
+#v-kaze.dk>.kd,#v-kaze.km>.kt{order:-1}
+#v-sora>section:last-child{display:flex;flex-direction:column;gap:10px}
+#v-sora .ans{order:-1;margin:0}
+#a-cc{flex:1 1 100%}
+.tb.wd th,.tb.wd td,.tb.wd td,.tb.wd thead th{min-width:0;padding:3px 4px}
+.up{flex-direction:column}.up>.sc{width:100%;flex:none}
+.up>[data-u]{order:-1}
+.cc .seg{display:flex;width:100%}.cc .seg button,#v-shashin .cc .seg button{flex:1;width:auto;min-width:0}
+.ans .l>b{min-width:0}
+.tb{width:100%}
+.fl.nm button{grid-template-columns:86px 1fr;gap:0 4px}
+.fl.nm b{grid-row:1/3}
+.fl.nm .h{font-size:12px;line-height:1.3}
+.fl.nm .h::before{content:"高さ　"}
+#when{font-size:17px}
+}
+</style></head><body><main>
+<div class="row" id="bar">
+  <span id="views" data-u="view"></span>
+  <span id="when" class="num"></span><span id="pl" class="sub"></span>
+  <span id="tms" data-u="time"></span>
+  <select id="day" data-u="day" aria-label="日"></select>
+  <span style="flex:1"></span>
+  <span id="more" data-u="more"><button id="mo" type="button" aria-expanded="false">くわしく</button><div class="card" id="mob" hidden>
+    <b>ほかの日を取りよせる</b>
+    <div class="row"><input id="dt" type="date" min="1980-01-01" aria-label="日付"><button id="go" type="button">取りよせる</button></div>
+    <span id="dmsg" class="sub">人が見て決めた雲量は、2018年までなら、ほとんどの県にある。東京と大阪は、いまも続けている。</span>
+  </div></span>
+  <button id="rec" class="pri" type="button" data-u="rec">記録</button>
+</div>
+<p id="err" class="msg" hidden></p>
+
+<div class="vw" id="v-sora">
+  <section class="card">
+    <canvas id="sky" role="img" aria-label="見上げた空ぜんぶの絵"></canvas>
+    <div class="row" data-u="ami" style="justify-content:center;margin-top:4px;min-height:34px"><span id="amck"></span><b id="amn" class="num"></b><span class="sub mks" id="amh" hidden><span>押すと</span><span><i class="mk f"></i>ほとんど雲</span><span><i class="mk h"></i>半分くらい</span><span><i class="mk"></i>少しだけ</span></span></div>
+    <p class="cap" id="skc"></p>
+  </section>
+  <section class="card">
+    <div class="up">
+      <div class="sc"><canvas id="sc1" role="img" aria-label="同じ時刻の地上のけしきの絵"></canvas></div>
+      <div data-u="cc wx cmp"><div id="tb1"></div></div>
+    </div>
+    <div class="ans">
+      <div class="l cc" data-u="cc"><b>雲量</b><span id="a-cc"></span></div>
+      <div class="l" data-u="wx"><b>天気</b><span id="a-wx"></span><button id="b-rule" type="button">天気の決め方</button></div>
+      <div class="l" data-u="cmp"><button class="pri cmp" type="button">くらべる</button><span class="sub cmpt" role="status"></span></div>
+    </div>
+  </section>
+</div>
+
+<div class="vw" id="v-kaze" hidden>
+  <section class="card">
+    <canvas id="sc2" role="img" aria-label="同じ時刻の地上のけしきの絵"></canvas>
+    <p class="cap" id="szc"></p>
+  </section>
+  <section class="card kt"><div class="row"><div id="tb2"></div><div><div data-u="cmp"><button class="pri cmp" type="button">くらべる</button></div><span class="sub cmpt" role="status"></span></div></div></section>
+  <section class="card fc" data-u="force"><h2>風力　地上のようす</h2><div class="fl" id="fl"></div></section>
+  <section class="card kd" data-u="wd"><h2>上から見た吹き流し</h2><canvas id="dial" tabindex="0" role="img" aria-label="上から見た吹き流し。風がふいてくる方位を押す。矢印キーでもえらべる"></canvas>
+    <div class="sy"><canvas id="sym"></canvas><div><div>風向 <b id="wdn">—</b></div><button id="nowd" type="button">向きが無い</button></div></div></section>
+</div>
+
+<div class="vw" id="v-shashin" hidden>
+  <section class="card"><canvas id="pic" role="img" aria-label="空の写真"></canvas><p class="cap" id="pcr"></p></section>
+  <section class="card" data-u="kikai" id="pnc"><canvas id="pnt" role="img" aria-label="機械が雲と空をぬり分けた絵"></canvas><p class="cap">白＝機械が雲とした所　黒＝空とした所</p></section>
+  <section class="card pc">
+    <div class="sec" data-u="pick">
+      <div class="l"><label class="bt pri2"><input id="f1" type="file" accept="image/*" capture="environment" hidden>写真をとる</label><label class="bt"><input id="f2" type="file" accept="image/*" hidden>写真をえらぶ</label></div>
+      <div class="smp" id="smp" aria-label="見本の写真"></div>
+      <span class="sub">写真は、この端末の中だけで使う。どこにも送らない。</span>
+    </div>
+    <div class="sec cc" data-u="eye"><div class="l"><b>目で見た雲量</b></div><span id="a-eye"></span></div>
+    <div class="sec" data-u="cut"><div class="l"><button id="b-cut" type="button" aria-pressed="false">空でない所をかこむ</button><button id="b-un" type="button">1つもどす</button></div></div>
+    <div class="sec" data-u="ami2"><div class="l"><span id="amck2"></span><b id="amn2" class="num"></b></div><span class="sub mks" id="amh2"><span>押すと</span><span><i class="mk f"></i>ほとんど雲</span><span><i class="mk h"></i>半分くらい</span><span><i class="mk"></i>少しだけ</span></span></div>
+    <div class="sec" data-u="kikai"><div class="l"><b>機械のぬり分け</b><b id="kn" class="num"></b></div><div class="l" id="kbar"><span class="sub">白い所だけ</span><input id="t" type="range" min="0" max="50" aria-label="雲と空の境"><span class="sub">青っぽい所も</span></div><span id="kmsg" class="sub"></span></div>
+  </section>
+  <section class="card pr" data-u="wx2"><div class="row"><div id="tb3"></div><b>天気</b><span id="a-wx2"></span><button id="b-rule2" type="button">決め方</button></div></section>
+</div>
+
+<div class="vw" id="v-namae" hidden>
+  <section class="card"><div id="nb"></div><p class="cap" id="ncr"></p><div class="smp" id="nms" data-u="nx"></div></section>
+  <section class="card"><div id="nq" data-u="name"></div><div class="row" style="margin-top:8px" data-u="ncmp"><button id="ncmp" class="pri" type="button">くらべる</button><span id="nwhy" class="sub" role="status"></span></div></section>
+</div>
+<p class="src" id="src"></p>
+</main>
+<script src="data/ken.js"></script><script src="data/sora_hi.js"></script>
+<script src="data/os_sora.js"></script><script src="data/os_teiten.js"></script><script src="data/os_tenkizu.js"></script><script src="data/os_kumo.js"></script><script src="data/os_dan.js"></script><script src="data/os_ugoki.js"></script><script src="data/os_asu.js"></script>
+<script src="lib/base.js"></script><script src="lib/jma.js"></script><script src="lib/sora_e.js"></script><script src="lib/sora_ami.js"></script><script src="lib/guide.js"></script>
+<script src="sora.js"></script>
+</body></html>

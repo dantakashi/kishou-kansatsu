@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>明日の天気</title>
+<link rel="stylesheet" href="lib/base.css">
+<style>
+#bar{margin-bottom:8px;min-height:38px}
+#ttl{font-size:19px;font-weight:700}
+#grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
+#grid>*,#right>*{min-width:0}
+#yo{padding:7px 10px 8px}#yo h2{margin:0 0 3px}
+#right{display:grid;gap:8px;min-width:0}
+.koma{display:grid;gap:8px}
+.koma canvas{cursor:pointer;touch-action:manipulation;border-radius:var(--r)}
+#map{cursor:pointer;touch-action:manipulation;border-radius:4px}
+#mctl{margin-bottom:8px;flex-wrap:nowrap}
+#when{font-size:17px;font-weight:700;min-width:8.6em;white-space:nowrap}
+#tm{flex:1;min-width:80px}
+#play{min-width:5.4em}
+#mread{margin-top:4px;min-height:1.5em}
+#mx{margin-top:4px}
+.yg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:start}
+.yg b{display:block;font-size:14px;margin-bottom:2px;line-height:1.5}
+#yw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#yw button{display:flex;align-items:center;justify-content:center;gap:4px;padding:0 4px;min-height:42px;font-weight:700}
+#yw canvas{pointer-events:none}
+button[aria-pressed=true].tg{background:var(--on);color:var(--onf);border-color:var(--on)}
+#yk{display:grid;grid-template-columns:repeat(3,50px);grid-auto-rows:32px;gap:4px}
+#yk button{padding:0;min-height:0;font-size:15px}
+#yk canvas{margin:auto}
+#ye{margin-top:5px}
+#why{margin-top:6px;gap:6px 8px}
+#why b{font-size:14px}
+#why button{min-height:36px;padding:3px 10px;font-size:15px}
+#op input{flex:1;min-width:8em}
+#op{margin-top:6px;justify-content:flex-end}
+#go{font-size:17px;font-weight:700;padding:5px 22px}
+#ku table{width:100%}
+#ku td{text-align:left;font-size:16px}
+#ku td span{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 6px;vertical-align:middle}
+#ku td{min-width:5.6em}
+#ku small{display:inline-flex;align-items:center;font-size:13px;color:var(--ink2);white-space:nowrap}
+#ku b{white-space:normal}
+#ku th{white-space:nowrap}
+#ku canvas{display:inline-block}
+#kw{margin:6px 0 0}
+#gr{touch-action:pan-y;cursor:crosshair}
+#near.msg{padding:1px 10px}
+#yw.mada{outline:3px solid var(--ink);outline-offset:3px;border-radius:var(--r)}
+@media(max-width:900px){#right{display:contents}.ue #yo,.ue #ku{order:-1}.ue #mapc{order:1}}
+@media(max-width:480px){#bar{min-height:0;margin-bottom:6px;gap:4px 12px}#ttl{font-size:17px}#yt{font-size:16px}#kt{font-size:15px}#when{min-width:7.2em;font-size:15px}#play{min-width:4.4em;padding:5px 8px}.yg{grid-template-columns:minmax(0,1fr)}#yw button{flex-direction:column;gap:0}#yk{grid-template-columns:repeat(3,64px)}#go{width:100%}#ku td{font-size:15px}#mctl{gap:8px}}
+</style></head><body><main>
+<div class="row" id="bar">
+  <span id="pick" data-u="pick"></span>
+  <span id="ttl" class="num"></span>
+  <label class="row" id="townl" data-u="town">町 <select id="town" aria-label="町"></select></label>
+  <span id="near" class="sub"></span><span style="flex:1"></span>
+  <button id="more" type="button" data-u="more" aria-pressed="false" class="tg">くわしく</button>
+  <button id="rec" type="button" class="pri" data-u="rec">記録</button>
+</div>
+<p id="err" class="msg" hidden></p>
+<div id="grid">
+  <section class="card" id="mapc" data-u="map">
+    <div class="row" id="mctl"><button id="play" type="button">再生</button><input id="tm" type="range" min="3" max="72" step="1" value="12" aria-label="時刻"><span id="when" class="num"></span></div>
+    <div id="mwrap"><canvas id="map"></canvas></div>
+    <div id="mread" class="sub num"></div>
+    <div id="mx" class="row" hidden></div>
+  </section>
+  <div id="right">
+    <div class="koma" id="k1" data-u="koma"></div>
+    <div class="koma" id="k2" data-u="koma" hidden></div>
+    <section class="card" id="yo" data-u="yohou why open">
+      <h2 id="yt"></h2>
+      <div class="yg" data-u="yohou">
+        <div><b>天気</b><div id="yw"></div><div id="ye"></div></div>
+        <div><b>風がふいてくる向き</b><div id="yk"></div></div>
+      </div>
+      <div class="row" id="why" data-u="why"><b>何を見て決めた？</b></div>
+      <div class="row" id="op" data-u="open"><span class="sub" id="gm"></span><button id="go" type="button" class="pri">次の日を見る</button></div>
+    </section>
+    <section class="card" id="ku" data-u="kurabe" hidden>
+      <div class="row" style="margin-bottom:6px"><h2 id="kt" style="margin:0;flex:1"></h2><button id="again" type="button">もう一度予想する</button></div>
+      <table id="kb"></table><p id="kw" class="sub"></p>
+    </section>
+  </div>
+</div>
+<section class="card" id="gc" data-u="more" style="margin-top:8px" hidden>
+  <div class="row"><h2 id="gt" style="margin:0"></h2><label class="row sub">ならべる町 <select id="town2" aria-label="ならべる町"></select></label></div>
+  <canvas id="gr"></canvas><div id="gread" class="sub num"></div>
+</section>
+<p class="src" id="src"></p>
+</main>
+<script src="data/ken.js"></script><script src="data/yohou_riku.js"></script>
+<script src="data/os_sora.js"></script><script src="data/os_teiten.js"></script><script src="data/os_tenkizu.js"></script><script src="data/os_kumo.js"></script><script src="data/os_dan.js"></script><script src="data/os_ugoki.js"></script><script src="data/os_asu.js"></script>
+<script src="lib/base.js"></script><script src="lib/e.js"></script><script src="lib/guide.js"></script>
+<script src="asu.js"></script>
+</body></html>

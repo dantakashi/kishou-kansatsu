@@ -12,13 +12,19 @@
 #what{white-space:nowrap}
 #tm{flex:1;min-width:130px}
 #pick select{max-width:15em}
+body:not(.more) .kw{display:none!important}
+body:not(.guide) .gonly{display:none!important}
+#more[aria-pressed=true]{background:var(--on);color:var(--onf)}
 input[type=time]{background:var(--sf);border:1px solid #b9bec1;border-radius:var(--r);padding:5px 8px;min-height:38px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
+.two>*{min-width:0}
 .kei{display:grid;grid-template-columns:300px minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.92fr);grid-template-rows:auto 1fr;gap:8px}
 .kei>.card{padding:8px;min-width:0}
 #c-hyg{grid-row:1/3}
 #c-rec{grid-column:2/-1}
+body.guide .kei{display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch}
 .met{display:block;width:100%;border:0;padding:0;min-height:0;background:none;border-radius:4px}
-.met canvas,#gra{touch-action:auto}
+.met canvas,#gra,#sc,#ksc{touch-action:auto}
 #gra{touch-action:pan-y}
 .in{margin-top:6px;gap:4px 10px;flex-wrap:nowrap}
 .in{position:relative}
@@ -37,12 +43,35 @@ input[type=time]{background:var(--sf);border:1px solid #b9bec1;border-radius:var
 .lnk{border:0;background:none;padding:0 2px;min-height:0;text-decoration:underline}
 #cmp[aria-pressed=true]{background:var(--on);color:var(--onf)}
 #symw{text-align:center;font-size:13px;color:var(--ink2);line-height:1.3}
+#symw canvas{margin:auto}
+#symw button{padding:2px 8px;min-height:30px;font-size:14px;color:var(--ink)}
+.sy{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start;justify-content:center}
+.sy>div{min-width:0}
+.sy .cv{cursor:crosshair}
+.sy .side{display:flex;flex-direction:column;gap:8px;max-width:300px}
+.sy .wxs{display:flex;flex-wrap:wrap;gap:6px}
+.sy .wxs button{display:flex;flex-direction:column;align-items:center;padding:4px 6px 2px;font-size:13px;line-height:1.3;width:54px}
+.sy .wxs button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-1px}
+.sy .cap{text-align:center;font-weight:700;font-size:15px}
+.sy p{margin:0}
+.rc{margin:8px auto 0;width:fit-content}
+.rc p{margin:4px 0 0}
+.rc th,.rc td{padding:2px 12px}
 #glg{flex:1;min-width:14em}
 #gread{min-height:1.5em;margin-top:4px}
 #mk{margin-top:4px;min-height:38px;gap:6px 14px}
 #mk .m{display:inline-flex;align-items:center;gap:6px}
 #mk input{width:9em}
 #mk b{display:inline-block;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;text-align:center;font-size:13px;line-height:20px}
+#v-gra.sc{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:0 14px;align-items:start}
+#v-gra:not(.sc) #scw{display:none}
+#scw .sub{margin:6px 0 0}
+#v-gra .r{min-width:0}
+#v-kura canvas,#v-umi canvas{border-radius:4px}
+#ks2{margin-top:8px}
+#kg,#ug{touch-action:pan-y}
+#uans{margin-top:8px;font-size:17px}
+#uans .seg button{min-width:5em}
 .own{display:grid;grid-template-columns:430px minmax(0,1fr);gap:8px;align-items:start}
 .f2{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px 8px;margin-bottom:8px}
 .f2 label{display:block;font-size:14px;color:var(--ink2)}
@@ -64,7 +93,10 @@ input[type=time]{background:var(--sf);border:1px solid #b9bec1;border-radius:var
 #c-hyg,#c-rec{grid-row:auto;grid-column:1/-1}
 .own{grid-template-columns:minmax(0,1fr)}
 }
+@media(max-width:900px){.two,#v-gra.sc{grid-template-columns:minmax(0,1fr)}#scw{margin-bottom:8px}}
 @media(max-width:560px){
+.rc table{font-size:14px}
+.rc th,.rc td{padding:2px 5px}
 #c-p,#c-r{grid-column:1/-1}
 #c-w .in,#c-f .in{flex-wrap:wrap}
 #now{flex:1 1 100%;flex-wrap:wrap;gap:0 12px}
@@ -74,18 +106,19 @@ input[type=time]{background:var(--sf);border:1px solid #b9bec1;border-radius:var
 }
 </style></head><body><main>
 <div class="row">
-  <select id="case" aria-label="場所と日付"></select>
+  <select id="case" data-u="pick" aria-label="場所と日付"></select>
   <span id="now" class="row"><b id="plc"></b><span id="what"></span><span id="when" class="num"></span></span>
-  <button id="prev" type="button" aria-label="前の時刻">◀</button>
-  <input id="tm" type="range" min="0" value="0" aria-label="時刻">
-  <button id="next" type="button" aria-label="次の時刻">▶</button>
-  <button id="play" type="button">再生</button>
-  <button id="rec" class="pri" type="button">記録</button>
+  <button id="prev" data-u="time" type="button" aria-label="前の時刻">◀</button>
+  <input id="tm" data-u="time" type="range" min="0" value="0" aria-label="時刻">
+  <button id="next" data-u="time" type="button" aria-label="次の時刻">▶</button>
+  <button id="play" data-u="time" type="button">再生</button>
+  <button id="oth" data-u="oth" type="button" hidden>ほかの日</button>
+  <button id="rec" data-u="rec" class="pri" type="button">記録</button>
 </div>
 <p id="err" class="msg" hidden></p>
 <div class="row" id="bar">
-  <div class="row" id="ctl"></div>
-  <div class="row" id="pick" hidden>
+  <div class="row" id="ctl" data-u="view"></div>
+  <div class="row" id="pick" data-u="pick" hidden>
     <select id="pf" aria-label="県"></select>
     <select id="sn" aria-label="観測所"></select>
     <input id="dt" type="date" aria-label="日付" min="1980-01-01">
@@ -96,44 +129,70 @@ input[type=time]{background:var(--sf);border:1px solid #b9bec1;border-radius:var
 </div>
 
 <div class="body kei" id="v-kei">
-  <section class="card" id="c-hyg">
+  <section class="card gonly" id="c-sc" data-u="sc"><canvas id="ksc"></canvas><p class="sub" style="margin:4px 0 0">北を向いて見たけしき。雲の量の観測が無い時刻は、天気から決めた。</p></section>
+  <section class="card" id="c-hyg" data-u="hyg">
     <button class="met" type="button" data-m="hyg" aria-label="乾湿計を大きくする"><canvas></canvas></button>
     <div class="row in"><label>乾球 <input id="r-dry" type="number" step="0.1" inputmode="decimal"></label><label>湿球 <input id="r-wet" type="number" step="0.1" inputmode="decimal"></label></div>
-    <div class="row in"><label>湿度 <input id="r-rh" type="number" step="1" min="0" max="100" inputmode="decimal"> %</label><button id="b-rh" type="button">湿度表</button></div>
+    <div class="row in" data-u="rh"><label>湿度 <input id="r-rh" type="number" step="1" min="0" max="100" inputmode="decimal"> %</label><button id="b-rh" type="button">湿度表</button></div>
   </section>
-  <section class="card" id="c-p">
+  <section class="card" id="c-p" data-u="p">
     <button class="met" type="button" data-m="p" aria-label="気圧計を大きくする"><canvas></canvas></button>
     <div class="row in"><label>気圧 <input id="r-p" type="number" step="0.1" inputmode="decimal"> hPa</label></div>
   </section>
-  <section class="card" id="c-w">
+  <section class="card" id="c-w" data-u="w">
     <button class="met" type="button" data-m="w" aria-label="風向計を大きくする"><canvas></canvas></button>
     <div class="row in"><label>風向 <select id="r-wd"></select></label><span id="wn"></span></div>
   </section>
-  <section class="card" id="c-f">
+  <section class="card" id="c-f" data-u="f">
     <button class="met" type="button" data-m="f" aria-label="風速計を大きくする"><canvas></canvas></button>
     <div class="row in"><label>風力 <select id="r-f"></select></label><button id="b-f" type="button">風力表</button></div>
   </section>
-  <section class="card" id="c-r">
+  <section class="card" id="c-r" data-u="r">
     <button class="met" type="button" data-m="r" aria-label="雨量計を大きくする"><canvas></canvas></button>
     <div class="row in"><label>雨量 <input id="r-r" type="number" step="0.5" min="0" inputmode="decimal"> mm</label></div>
   </section>
-  <section class="card" id="c-rec">
+  <section class="card gonly" id="c-sym" data-u="sym"></section>
+  <section class="card" id="c-rec" data-u="yomi">
     <div class="rec">
       <div>
         <div class="row"><button id="nx" class="pri" type="button">次の時刻へ</button><span id="stp"></span><button id="cmp" type="button">くらべる</button><button id="clr" type="button">読んだ値を消す</button><span id="cn" class="sub"></span></div>
         <div class="tabs2"><div id="cp" hidden></div><div id="rd"></div></div>
       </div>
-      <div id="symw">天気図の記号<canvas id="sym"></canvas></div>
+      <div id="symw">天気図の記号<canvas id="sym"></canvas><button id="b-sym" type="button">自分でかく</button></div>
     </div>
   </section>
 </div>
 
 <section class="body card" id="v-gra" hidden>
-  <div class="row"><b id="gcap"></b><span id="glg" class="sub"></span></div>
-  <canvas id="gra"></canvas>
-  <div id="gread" class="sub num"></div>
-  <div id="mk" class="row"><span id="mdif" class="sub num"></span></div>
+  <div id="scw"><canvas id="sc"></canvas><p class="sub">雲の量・雨・風・気温・かげは観測と日時から。雲の量の観測が無い時刻は、天気から決めた。雲の形と建物は飾り。北を向いて見た絵で、右が東。</p></div>
+  <div class="r">
+    <div class="row"><b id="gcap"></b><span id="glg" class="sub"></span></div>
+    <canvas id="gra"></canvas>
+    <div id="gread" class="sub num" data-u="read mk"></div>
+    <div id="mk" data-u="mk read" class="row"><span id="mdif" class="sub num"></span></div>
+  </div>
 </section>
+
+<div class="body two" id="v-kura" hidden>
+  <section class="card"><canvas id="ks1"></canvas><canvas id="ks2"></canvas></section>
+  <section class="card">
+    <div class="row" id="kctl"></div>
+    <canvas id="kg" style="margin-top:6px"></canvas>
+    <div id="kread" class="sub num"></div>
+  </section>
+</div>
+
+<div class="body two" id="v-umi" hidden>
+  <section class="card">
+    <canvas id="um"></canvas>
+    <div id="uans" class="row" data-u="ans"></div>
+  </section>
+  <section class="card">
+    <div class="row" id="uctl" data-u="oth2"></div>
+    <canvas id="ug" style="margin-top:6px"></canvas>
+    <div id="uread" class="sub num"></div>
+  </section>
+</div>
 
 <div class="body own" id="v-own" hidden>
   <section class="card">
@@ -144,8 +203,8 @@ input[type=time]{background:var(--sf);border:1px solid #b9bec1;border-radius:var
       <label>天気 <select id="o-wx"></select></label><label>風向 <select id="o-wd"></select></label><label>風力 <select id="o-f"></select></label>
     </div>
     <button id="o-add" class="pri" type="button">足す</button>
-    <h2 style="margin-top:12px">表計算から貼りつける</h2>
-    <textarea id="o-ta" rows="3" style="width:100%" placeholder="日時　気温　湿度　気圧　風向　風力　天気" aria-label="表計算からコピーした表"></textarea>
+    <h2 style="margin-top:6px">表計算から貼りつける</h2>
+    <textarea id="o-ta" rows="2" style="width:100%" placeholder="日時　気温　湿度　気圧　風向　風力　天気" aria-label="表計算からコピーした表"></textarea>
     <div class="row"><button id="o-paste" type="button">表を足す</button></div>
     <p id="o-msg" class="sub" style="margin:6px 0 0" role="status"></p>
   </section>
@@ -162,7 +221,8 @@ input[type=time]{background:var(--sf);border:1px solid #b9bec1;border-radius:var
 </section>
 <p class="src" id="src"></p>
 </main>
-<script src="data/stations.js"></script><script src="data/obs.js"></script>
-<script src="lib/base.js"></script><script src="lib/jma.js"></script>
+<script src="data/ken.js"></script><script src="data/stations.js"></script><script src="data/obs.js"></script><script src="teiten.hi.js"></script><script src="data/umi.js"></script><script src="data/coast.js"></script>
+<script src="data/os_sora.js"></script><script src="data/os_teiten.js"></script><script src="data/os_tenkizu.js"></script><script src="data/os_kumo.js"></script><script src="data/os_dan.js"></script><script src="data/os_ugoki.js"></script><script src="data/os_asu.js"></script>
+<script src="lib/base.js"></script><script src="lib/jma.js"></script><script src="lib/e.js"></script><script src="lib/guide.js"></script><script src="teiten.e.js"></script><script src="teiten.v.js"></script>
 <script src="teiten.js"></script>
 </body></html>

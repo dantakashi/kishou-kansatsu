@@ -1,13 +1,16 @@
 'use strict';
 shell('teiten.html');
-/* 見本: [県, 観測所, はじめの日, 日数, 教科書, 気圧の出し方（その教科書の図に合わせる）] */
+/* 見本: [県, 観測所, はじめの日, 日数, 教科書のページ（画面には出さない）, 気圧の出し方（その図に合わせる）] */
 const SMP = [
   ['62', '47772', '20220425', 3, 'p.201', 'ps'], ['56', '47605', '20220519', 3, 'p.186', 'p'], ['62', '47772', '20220428', 2, 'p.215', 'ps'],
   ['56', '47605', '20241018', 3], ['56', '47605', '20260409', 2], ['46', '47670', '20261205', 3], ['46', '0392', '20261205', 3], ['45', '47682', '20260813', 2],
 ];
-const S = { view: 'kei', st: null, d: '', n: 0, rows: [], k: 0, lim: 0, step: 3, pm: 'ps', jma: true, yomi: true, own: true, tool: 'look', hit: null, cmp: false, wname: false };
+const S = { view: 'e', only: null, src: '', st: null, d: '', n: 0, rows: [], k: 0, lim: 0, step: 3, pm: 'ps', jma: true, yomi: true, own: true, tool: 'look', hit: null, cmp: false, wname: false };
 const READ = store.get('teiten_read', {}), MARK = store.get('teiten_mark', {});   /* {観測所:{時刻:{dry,wet,rh,p,wd,f,r}}}・{観測所:[{k,t}]} */
 let OWN = store.get('teiten_own', []);                                              /* [{t:'2026-12-05T12:45',temp,rh,p,wd,f,wx,pl}] */
+/* 1時間値を小さくたたんだもの（teiten.hi.js・data/umi.js）を、使うときに OBS へひろげる */
+const PACK = () => [window.HIOBS, window.UMIOBS, window.HAREOBS], bring = key => { window.OBS = window.OBS || {}; if (OBS[key]) return true; for (const P of PACK()) if (P && P[key]) { const d = key.split('_')[1] + '00'; OBS[key] = P[key].map((v, i) => ({ k: T10.add(d, i + 1), t: v[0], td: v[1], rh: v[2], p: v[3], ps: v[4], r: v[5], ws: v[6], wd: v[7] >= 0 ? DIR16[v[7]] : '', wx: v[8] || '', cc: v[9] || '' })); return true } return false };
+const isG = () => S.view === 'gra' || S.view === 'e', spec = () => S.view === 'kura' || S.view === 'umi';
 const err = t => { const e = $('#err'), h = e.hidden; e.hidden = !t; e.textContent = t || ''; if (h !== e.hidden && S.rows.length) draw() };   /* 帯が出たり消えたりしたら、図の高さを合わせなおす */
 const LIM = { temp: ['気温', -60, 60], rh: ['湿度', 0, 100], p: ['気圧', 500, 1100], f: ['風力', 0, 12], dry: ['乾球', -60, 60], wet: ['湿球', -60, 60], r: ['雨量', 0, 200] };   /* 入れてよい範囲 */
 const out = (k, v) => LIM[k] && !(v >= LIM[k][1] && v <= LIM[k][2]);
@@ -17,10 +20,12 @@ const has = v => v != null && v !== '' && !Number.isNaN(v), sg = (v, d = 1) => +
 const hr = k => (T10.date(k) - T10.date(S.d + '00')) / 36e5;                       /* はじめの日の0時から何時間目か */
 const hOwn = t => (Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16)) - T10.date(S.d + '00')) / 36e5;
 const at = h => T10.add(S.d + '00', h), rowAt = h => S.rows.find(r => hr(r.k) === h), md = y => `${+y.slice(4, 6)}月${+y.slice(6, 8)}日`;
+/* 日時の字。出している日の終わりは、次の日の0時でなく「24時」と書く */
+const ja24 = (k, y = true) => hr(k) === S.n * 24 ? T10.ja(T10.add(k, -1), y).replace(/\d+時$/, '24時') : T10.ja(k, y);
 const stName = st => `${st[3]}（${PREF[st[0]]}）`, wxJa = w => w === '曇' ? 'くもり' : w === '薄曇' ? 'くもり（薄曇）' : w || '';
 const span = () => { const e = at((S.n - 1) * 24); return `${T10.date(S.d + '00').getUTCFullYear()}年${md(S.d)}${S.n > 1 ? '〜' + (e.slice(4, 6) === S.d.slice(4, 6) ? +e.slice(6, 8) + '日' : md(e)) : ''}` };
-const reads = () => READ[S.st[1]] = READ[S.st[1]] || {}, readList = () => Object.entries(reads()).filter(([k]) => hr(k) > 0 && hr(k) <= S.n * 24).sort();
-const marks = () => (MARK[S.st[1]] || []).filter(m => hr(m.k) >= 0 && hr(m.k) <= S.n * 24).sort((a, b) => a.k < b.k ? -1 : 1);
+const own1 = () => (Guide.r ? 'os_' : '') + S.st[1], reads = () => READ[own1()] = READ[own1()] || {}, readList = () => Object.entries(reads()).filter(([k]) => hr(k) > 0 && hr(k) <= S.n * 24).sort();
+const marks = () => (MARK[own1()] || []).filter(m => hr(m.k) >= 0 && hr(m.k) <= S.n * 24).sort((a, b) => a.k < b.k ? -1 : 1);
 const ownIn = () => OWN.filter(o => { const h = hOwn(o.t); return h >= 0 && h <= S.n * 24 });
 const limH = () => S.rows.length ? hr(S.rows[S.lim].k) : 0;
 
@@ -126,9 +131,12 @@ const truth = r => ({ dry: r.t, wet: wetOf(r.t, r.rh, r.ps), rh: r.rh, p: r.ps, 
 const show = (c, v) => !has(v) ? '—' : c[0] === 'wd' ? v : fx(+v, c[2]);
 const cur = () => S.rows[S.k] ? reads()[S.rows[S.k].k] || {} : {};
 function kei() {
-  const r = S.rows[S.k]; if (!r) return; const M = meters(), wide = innerWidth > 1000, y0 = $('#v-kei').getBoundingClientRect().top + scrollY, av = clamp(innerHeight - y0 - 10, 430, 780), T = truth(r);
+  const r = S.rows[S.k]; if (!r) return; if (Guide.r) { keiG(); keiIn(r); return } const M = meters(), wide = innerWidth > 1000, y0 = $('#v-kei').getBoundingClientRect().top + scrollY, av = clamp(innerHeight - y0 - 10, 400, 780);
   for (const b of $$('.met')) { const c = b.firstElementChild, w = Math.floor(b.clientWidth), k = b.dataset.m, h = wide ? Math.floor(k === 'hyg' ? av - 106 : av - 254) : k === 'hyg' ? 400 : k === 'p' ? Math.min(w, 330) : k === 'r' ? 190 : Math.min(w, 300); M[k](fitCanvas(c, w, h), w, h) }
-  const v = cur(); $$('.in .bad').forEach(x => x.remove()); for (const [k] of COL) { const i = $('#r-' + k), q = has(v[k]) ? String(v[k]) : ''; if (document.activeElement !== i || i.value === '' || i.dataset.at !== r.k) i.value = q; i.dataset.at = r.k; i.disabled = !has(T[k]) }
+  keiIn(r);
+}
+function keiIn(r) {                                           /* 読んだ値の欄 */
+  const v = cur(), T = truth(r); $$('.in .bad').forEach(x => x.remove()); for (const [k] of COL) { const i = $('#r-' + k), q = has(v[k]) ? String(v[k]) : ''; if (document.activeElement !== i || i.value === '' || i.dataset.at !== r.k) i.value = q; i.dataset.at = r.k; i.disabled = !has(T[k]) }
   $('#nx').disabled = nextK() < 0; sheet();
 }
 const head = t => el('thead', {}, el('tr', {}, el('th', {}, t), ...COL.map(c => el('th', {}, c[1]))));
@@ -156,8 +164,8 @@ $('#stp').append(seg([['1', '1時間'], ['3', '3時間']], String(S.step), k => 
 $('#wn').append(ck('16方位', S.wname, v => { S.wname = v; kei() }));
 $('#nx').onclick = () => { stop(); goK(nextK()); if (innerWidth <= 1000) $('#what').scrollIntoView() }; $('#cmp').onclick = () => { S.cmp = !S.cmp; sheet() };
 $('#clr').onclick = () => { if (!readList().length || !confirm('この期間の読んだ値を全部消す')) return; for (const [k] of readList()) delete reads()[k]; store.set('teiten_read', READ); S.lim = S.rows.length - 1; S.cmp = false; kei() };
-for (const b of $$('.met')) b.onclick = () => { const w = Math.min(640, Math.floor(innerWidth * .96) - 40), h = Math.min(w, Math.floor(innerHeight * .94) - 100), c = el('canvas'), dl = el('dialog', { 'aria-label': '計器' }, el('div', { class: 'row', style: 'margin-bottom:8px' }, el('b', {}, stName(S.st) + '　' + T10.ja(S.rows[S.k].k)), el('span', { style: 'flex:1' }), el('button', { type: 'button', on: { click() { dl.close() } } }, '閉じる')), c); c.style.margin = 'auto'; dl.onclose = () => dl.remove(); document.body.append(dl); meters()[b.dataset.m](fitCanvas(c, w, h), w, h); dl.showModal() };
-const popup = (t, ...c) => { const dl = el('dialog', { 'aria-label': t }, el('div', { class: 'row', style: 'margin-bottom:8px' }, el('b', {}, t), ...c.splice(0, 1), el('span', { style: 'flex:1' }), el('button', { type: 'button', on: { click() { dl.close() } } }, '閉じる')), ...c); dl.onclose = () => dl.remove(); document.body.append(dl); dl.showModal(); return dl };
+for (const b of $$('.met')) b.onclick = () => { const w = Math.min(640, Math.floor(innerWidth * .96) - 40), h = Math.min(w, Math.floor(innerHeight * .94) - 100), c = el('canvas'), dl = el('dialog', { 'aria-label': '計器' }, el('div', { class: 'row', style: 'margin-bottom:8px' }, el('b', {}, stName(S.st) + '　' + T10.ja(S.rows[S.k].k)), el('span', { style: 'flex:1' }), el('button', { type: 'button', on: { click() { dl.close() } } }, 'とじる')), c); c.style.margin = 'auto'; dl.onclose = () => dl.remove(); document.body.append(dl); meters()[b.dataset.m](fitCanvas(c, w, h), w, h); dl.showModal() };
+const popup = (t, ...c) => { const dl = el('dialog', { 'aria-label': t }, el('div', { class: 'row', style: 'margin-bottom:8px' }, el('b', {}, t), ...c.splice(0, 1), el('span', { style: 'flex:1' }), el('button', { type: 'button', on: { click() { dl.close() } } }, 'とじる')), ...c); dl.onclose = () => dl.remove(); document.body.append(dl); dl.showModal(); return dl };
 /* 式で出した数を四捨五入すると教科書 p.182 の表と1ちがう10か所。表に出す数だけ教科書に合わせる [乾球_差]（492か所のうち、ほかの482か所は同じ） */
 const T182 = { '27_7.5': 47, '24_9.5': 29, '23_7': 45, '20_1': 90, '14_4': 56, '14_7.5': 22, '12_3': 64, '12_5': 42, '11_7.5': 13, '10_7': 15 }, rhTab = (t, d) => T182[t + '_' + d] ?? Math.round(rhOf(t, t - d));
 $('#b-rh').onclick = () => {                                 /* 湿度表。教科書 p.182 と同じ並び（上ほど高い）。さわった段と列がこくなる */
@@ -165,7 +173,7 @@ $('#b-rh').onclick = () => {                                 /* 湿度表。教�
   for (let t = hi; t >= lo; t--) tb.append(el('tr', {}, el('th', {}, String(t).replace('-', '−')), ...D.map(d => { const q = rhTab(t, d); return el('td', {}, q > 0 ? q : '') })));
   const T = el('table', { id: 't-rhd' }, el('thead', {}, el('tr', {}, el('th', {}, '乾球 ℃'),...D.map(d => el('th', {}, d.toFixed(1))))), tb);
   tb.onclick = e => { const td = e.target.closest('td'); if (!td) return; $$('.on,.on2', T).forEach(x => x.classList.remove('on', 'on2')); const i = td.cellIndex;[...td.parentElement.cells].forEach(x => x.classList.add('on')); $$('tr', tb).forEach(r => r.cells[i].classList.add('on')); td.classList.add('on2') };
-  const dl = popup('湿度表', el('span', { class: 'num' }, `読んだ値　乾球 ${has(v.dry) ? fx(v.dry) : '—'} ℃　湿球 ${has(v.wet) ? fx(v.wet) : '—'} ℃`), el('div', { class: 'sub', style: 'margin-bottom:4px' }, 'たては乾球の温度、横は乾球と湿球の差（℃）。数字が湿度（%）。'), el('div', { class: 'scr', style: 'max-height:calc(94vh - 140px)' }, T));
+  const dl = popup('湿度表', el('span', { class: 'num' }, `読んだ値　乾球 ${has(v.dry) ? fx(v.dry) : '—'} ℃　湿球 ${has(v.wet) ? fx(v.wet) : '—'} ℃`), el('div', { class: 'sub', style: 'margin-bottom:4px' }, 'たては乾球の温度、横は乾球と湿球の差（℃）。いちばん近い段と列で読む。数字が湿度（%）。'), el('div', { class: 'scr', style: 'max-height:calc(94vh - 140px)' }, T));
   if (has(v.dry)) { const q = $$('tr', tb)[hi - Math.round(v.dry)]; if (q) { const s = $('.scr', dl); s.scrollTop = q.offsetTop - s.clientHeight / 2 } }
 };
 $('#b-f').onclick = () => popup('風力表', '', el('div', { class: 'scr' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, '風力'), el('th', {}, '風速 m/s'))), el('tbody', {}, ...Array.from({ length: 13 }, (_, i) => el('tr', {}, el('td', {}, i), el('td', {}, i === 0 ? '0.3 未満' : i === 12 ? '32.7 以上' : `${FORCE[i - 1].toFixed(1)} 〜 ${FORCE[i].toFixed(1)} 未満`)))))));
@@ -183,27 +191,28 @@ function axisX(W) {
 /* 記号を段に分ける。となりとぶつかるものは次の段へ。段が足りなければ出さない */
 function rowsOf(a, px, max) { const o = []; for (const q of a) { const r = o.find(r => (q.h - r[r.length - 1].h) * px >= 28.5); if (r) r.push(q); else if (o.length < max) o.push([q]) } return o }
 const noRain = () => { if (!S.rows.some(r => has(r.r))) return []; const m = new Map(S.rows.map(r => [hr(r.k), r.r])), a = []; for (let h = 1; h <= limH(); h++) if (!has(m.get(h))) a.push(h); return a };   /* 雨の観測が無い時刻（0とはちがう） */
-function graph(c, W, H, hit = null) {
+function graph(c, W, H, hit = null, o = S.view === 'e' ? { only: S.only || ['t', 'p', 'r'], arw: true } : {}) {
   const g = fitCanvas(c, W, H), { nar, L, pw, N, px, ev, ph } = axisX(W), X = h => L + h * px, hl = limH(), all = S.rows, vis = all.slice(0, S.lim + 1), hid = S.lim < all.length - 1; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   const rd = S.yomi ? readList().map(([k, v]) => ({ h: hr(k), t: v.dry, rh: v.rh, p: v.p, r: v.r, wd: v.wd, f: v.f, wx: (all.find(q => q.k === k) || {}).wx })) : [], ow = S.own ? ownIn().map(o => ({ h: hOwn(o.t), t: o.temp, rh: o.rh, p: o.p, wd: o.wd, f: o.f, wx: o.wx })) : [];
-  const nr = ev === 3 ? 1 : 3, sc = clamp(ev * px / 44, .9, 1.1), lab = [1, 3, 6, 12, 24].find(e => e * px >= (nar ? 22 : 24)) || 24, lp = lab >= 6 ? ph : 0, dot = [1, 3, 6].find(e => e * px >= 9) || 6;
+  const only = o.only, arw = o.arw, nr = ev === 3 ? 1 : 3, sc = clamp(ev * px / 44, .9, 1.1), lab = [1, 3, 6, 12, 24].find(e => e * px >= (nar ? 22 : 24)) || 24, lp = lab >= 6 ? ph : 0, dot = [1, 3, 6].find(e => e * px >= 9) || 6;
   const syms = [];                                          /* 記号の段。気象庁・読んだ値・自分の観測 */
-  if (S.jma) rowsOf(all.filter(r => hr(r.k) % ev === ph && r.ws != null && (r.ws < .3 || dirDeg(r.wd) != null)).map(r => ({ h: hr(r.k), wx: r.wx, deg: r.ws < .3 ? null : dirDeg(r.wd), f: force(r.ws) })), px, nr).forEach((q, i, A) => syms.push([i ? '' : '記号', q, A.length > 1]));
-  for (const [n, a] of [['×', rd], ['■', ow]]) rowsOf(a.filter(o => has(o.f) && has(o.wd)).map(o => ({ h: o.h, wx: o.wx, deg: o.wd === 'なし' ? null : dirDeg(o.wd), f: +o.f })), px, nar ? 2 : 1).forEach((q, i) => syms.push([i ? '' : n, q]));
-  const sx = syms.map(([, a]) => a.map(q => symExt(q.deg, q.f, sc, q.wx)).reduce((p, q) => [Math.min(p[0], q[0]), Math.max(p[1], q[1])], [-8, 8])), sh = sx.map(q => q[1] - q[0] + 7);
+  if (arw) syms.push(['風', all.filter(r => hr(r.k) % arwEv(px) === 0 && r.ws != null && (r.ws < .3 || dirDeg(r.wd) != null)).map(r => ({ h: hr(r.k), deg: r.ws < .3 ? null : dirDeg(r.wd), ws: r.ws, arw: true }))]);
+  else if (S.jma) rowsOf(all.filter(r => hr(r.k) % ev === ph && r.ws != null && (r.ws < .3 || dirDeg(r.wd) != null)).map(r => ({ h: hr(r.k), wx: r.wx, deg: r.ws < .3 ? null : dirDeg(r.wd), f: force(r.ws) })), px, nr).forEach((q, i, A) => syms.push([i ? '' : '記号', q, A.length > 1]));
+  if (!arw) for (const [n, a] of [['×', rd], ['■', ow]]) rowsOf(a.filter(o => has(o.f) && has(o.wd)).map(o => ({ h: o.h, wx: o.wx, deg: o.wd === 'なし' ? null : dirDeg(o.wd), f: +o.f })), px, nar ? 2 : 1).forEach((q, i) => syms.push([i ? '' : n, q]));
+  const sx = syms.map(([, a]) => arw && a[0] && a[0].arw ? [-15, 15] : a.filter(q => q.h <= hl + .5).map(q => symExt(q.deg, q.f, sc, q.wx)).reduce((p, q) => [Math.min(p[0], q[0]), Math.max(p[1], q[1])], [-8, 8])), sh = sx.map(q => q[1] - q[0] + 7);
   const usep = S.pm === 'ps', P = [
     { n: '気温 ℃', w: 1.5, k: 't', col: RED, st: [5, 10, 20] }, { n: '湿度 %', w: 1, k: 'rh', col: '#157f63', lo: 0, hi: 100, st: [20, 50, 100] },
     { n: nar ? '気圧 hPa' : `気圧 hPa（${usep ? '現地' : '海面'}）`, w: 1, k: usep ? 'ps' : 'p', q: 'p', off: !usep, col: INK, st: [5, 10, 20, 50] }, { n: '雨 mm', w: .55, k: 'r', bar: true },
-  ];
+  ].filter(p => !only || only.includes(p.q || p.k));
   for (const p of P) {
     const val = (rs, os) => [...(S.jma ? rs.map(r => r[p.k]) : []), ...(p.off ? [] : os.map(r => r[p.q || p.k]))].filter(has); p.a = val(all, [...rd, ...ow]); if (!p.a.length) { p.none = !S.jma && all.some(r => has(r[p.k])) ? '' : '観測なし'; continue }
     /* 目盛りは、見せている所の値だけで決める。先をかくしている間は上下に5ずつ広げておく */
     const a = val(vis, [...rd, ...ow].filter(o => o.h <= hl + .5)), m = hid ? 5 : .5; if (p.bar) { const v = Math.max(0, ...a); p.lo = 0; p.hi = [10, 20, 30, 50, 80, 120].find(q => q >= v) || Math.ceil(v) }
     else if (p.k !== 'rh') { if (!a.length) a.push(p.k === 't' ? 15 : 1010); p.lo = Math.floor((Math.min(...a) - m) / 5) * 5; p.hi = Math.ceil((Math.max(...a) + m) / 5) * 5 }
   }
-  const top = nar || pw / S.n < 220 ? 35 : 25, gap = 17, empty = 18, body = H - top - 20 - sh.reduce((a, b) => a + b, 0) - gap * 3 - 3, sw = P.reduce((a, p) => a + (p.a.length ? p.w : 0), 0), free = body - P.filter(p => !p.a.length).length * empty; let y = top;
+  const top = nar || pw / S.n < 220 ? 35 : 25, gap = 17, empty = 18, body = H - top - 20 - sh.reduce((a, b) => a + b, 0) - gap * (P.length - 1) - 3, sw = P.reduce((a, p) => a + (p.a.length ? p.w : 0), 0), free = body - P.filter(p => !p.a.length).length * empty; let y = top;
   for (const p of P) { p.y0 = y; p.h = p.a.length ? free * p.w / sw : empty; p.y1 = y + p.h; y = p.y1 + gap; p.Y = v => p.y1 - (v - p.lo) / (p.hi - p.lo) * p.h }
-  const pb = P[3].y1, sy = pb + 20;
+  const pb = P[P.length - 1].y1, sy = pb + 20;
   /* 目盛り */
   for (const p of P) {
     if (!p.a.length) { txt(g, `${p.n.split(/[ （]/)[0]}　${p.none}`, L + 6, p.y0 + 7, 12, 'left', INK2); g.fillStyle = LN; g.fillRect(L, p.y1, pw, 1); continue }
@@ -227,7 +236,7 @@ function graph(c, W, H, hit = null) {
   /* 読んだ値・自分の観測 */
   for (const [a, f] of [[rd, cross], [ow, box]]) for (const o of a) if (o.h <= hl + .5) for (const p of P) if (p.a.length && !p.off && has(o[p.q || p.k])) f(g, X(o.h), Math.min(p.Y(clamp(o[p.q || p.k], p.lo, p.hi)), p.bar ? p.y1 - 4 : 1e9));
   { let q = sy; syms.forEach(([, a, tie], i) => { const cy = q + 3 - sx[i][0]; q += sh[i]; if (tie) for (const o of a) if (o.h <= hl + .5) line(g, X(o.h), sy - 1, X(o.h), cy - 6, 1, '#c3c8ca') }) }   /* 記号が2段以上になるときは、どの時刻のものかを細い線で上の目盛りにつなぐ */
-  let yy = sy; syms.forEach(([n, a], i) => { const cy = yy + 3 - sx[i][0]; txt(g, n, L - 10, cy, n === '記号' ? 11 : 14, 'right', INK2); for (const q of a) if (q.h <= hl + .5) symbol(g, X(q.h), cy, q.wx, q.deg, q.f, sc); yy += sh[i] });
+  let yy = sy; syms.forEach(([n, a], i) => { const cy = yy + 3 - sx[i][0]; txt(g, n, L - 10, cy, n === '記号' ? 11 : arw ? 12 : 14, 'right', INK2); for (const q of a) if (q.h <= hl + .5) q.arw ? wind(g, X(q.h), cy, q.deg, q.ws) : symbol(g, X(q.h), cy, q.wx, q.deg, q.f, sc); yy += sh[i] });
   for (const p of P) if (p.a.length) { g.font = '700 12px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; halo(g, p.n, L + 6, p.y0 - 9.5) }
   /* 印 */
   marks().forEach((m, i) => {
@@ -238,35 +247,40 @@ function graph(c, W, H, hit = null) {
   if (hit != null && hit <= hl) { const x = X(hit), r = rowAt(hit); line(g, x, top, x, pb, 1, 'rgba(20,24,28,.6)'); if (r && S.jma) for (const p of P) if (p.a.length && !p.bar && has(r[p.k])) ringS(g, x, p.Y(r[p.k]), 5) }
   return { X, px, L, pw, N, pb, top, free };
 }
+/* 風の矢印。上が北。風がふいていくほうへ向ける。長いほど強い */
+const arwEv = px => [1, 2, 3, 6].find(e => e * px >= 19) || 6;
+function wind(g, x, y, deg, ws) { if (deg == null) { g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fillStyle = INK2; g.fill(); return } const L = clamp(11 + ws * 1.7, 12, 27), r = Math.PI / 180, dx = -Math.sin(deg * r) * L, dy = Math.cos(deg * r) * L; arrow(g, x - dx / 2, y - dy / 2, dx, dy, INK, ws >= 5.5 ? 2.4 : 1.7) }
 let geo = null;
 function legend(W) {
+  if (S.view === 'e') return ['風の矢印＝上が北。風がふいていくほうへ向く。長いほど強い', S.yomi && readList().length ? '×＝計器から読んだ値' : '', S.own && ownIn().length ? '■＝自分の観測' : ''].filter(Boolean).join('　');
   const { ev, ph } = axisX(W); return ['○＝気象庁の観測', S.yomi && readList().length ? '×＝計器から読んだ値' : '', S.own && ownIn().length ? '■＝自分の観測' : '', (S.jma && S.rows.some(r => r.ws != null && hr(r.k) % ev === ph && !r.wx)) || (S.own && ownIn().some(o => has(o.wd) && has(o.f) && !o.wx)) ? '点線の丸＝天気の観測が無い時刻' : '', S.jma && noRain().length ? '斜線＝雨の観測が無い時刻' : '', S.pm === 'p' && (readList().some(q => has(q[1].p)) || ownIn().some(o => has(o.p))) ? '×と■の気圧は現地の値なので、「現地」で重なる' : ''].filter(Boolean).join('　');
 }
+const graW = () => $('#gra').parentElement.clientWidth;
 function gra() {
-  const c = $('#gra'), W = c.parentElement.clientWidth - 20; $('#gcap').textContent = `${stName(S.st)}　${span()}`;
+  const c = $('#gra'); $('#v-gra').classList.toggle('sc', S.view === 'e'); const W = graW(); if (S.view === 'e') look(); $('#gcap').textContent = `${stName(S.st)}　${span()}`;
   $('#glg').textContent = legend(W);
-  notes(); const y0 = c.getBoundingClientRect().top + scrollY, H = innerWidth > 900 ? clamp(innerHeight - y0 - (S.tool === 'mark' || marks().length ? 96 : 44), 330, 720) : 470; $('#mk').hidden = !(S.tool === 'mark' || marks().length); geo = graph(c, W, H, S.hit); if (geo.free < 190) geo = graph(c, W, Math.ceil(H + 190 - geo.free), S.hit); gread();
+  notes(); const y0 = c.getBoundingClientRect().top + scrollY, H = innerWidth > 900 ? clamp(innerHeight - y0 - (S.tool === 'mark' || marks().length ? S.view === 'e' ? 132 : 96 : 44), S.view === 'e' ? 250 : 330, 720) : S.view === 'e' ? 360 : 470; $('#mk').hidden = !(S.tool === 'mark' || marks().length); geo = graph(c, W, H, S.hit); if (geo.free < 160) geo = graph(c, W, Math.ceil(H + 160 - geo.free), S.hit); gread();
 }
 function gread() {
   const o = $('#gread'); if (full) { o.textContent = '印は3本まで。動かすか、1本消す。'; return } if (S.hit == null) { o.textContent = S.tool === 'mark' ? 'グラフの上をさわると、その時刻に印が付く。' : 'グラフの上をさわると、その時刻の値が出る。'; return }
-  const r = rowAt(S.hit); if (!r || !S.jma) { o.textContent = `${T10.ja(at(S.hit), false)}　${r ? '' : '気象庁の値は無い'}`; return }
-  const f = force(r.ws), p = r[S.pm]; o.textContent = `${T10.ja(r.k, false)}　気温 ${fx(r.t)} ℃　湿度 ${fx(r.rh, 0)} %　気圧 ${fx(p)} hPa${has(p) ? `（${S.pm === 'ps' ? '現地' : '海面'}）` : ''}　雨 ${fx(r.r)} mm　${r.ws == null ? '風 —' : f === 0 ? '風力 0' : `${r.wd || '—'}の風　風力 ${f}（${fx(r.ws)} m/s）`}　天気 ${wxJa(r.wx) || '—'}`;
+  const r = rowAt(S.hit); if (!r || !S.jma) { o.textContent = `${ja24(at(S.hit), false)}　${r ? '' : '気象庁の値は無い'}`; return }
+  const f = force(r.ws), p = r[S.pm]; o.textContent = `${ja24(r.k, false)}　気温 ${fx(r.t)} ℃　湿度 ${fx(r.rh, 0)} %　気圧 ${fx(p)} hPa${has(p) ? `（${S.pm === 'ps' ? '現地' : '海面'}）` : ''}　雨 ${fx(r.r)} mm　${r.ws == null ? '風 —' : f === 0 ? '風力 0' : `${r.wd || '—'}の風　風力 ${f}（${fx(r.ws)} m/s）`}　天気 ${wxJa(r.wx) || '—'}`;
 }
-const saveMarks = a => { MARK[S.st[1]] = [...(MARK[S.st[1]] || []).filter(m => hr(m.k) < 0 || hr(m.k) > S.n * 24), ...a]; store.set('teiten_mark', MARK) };
+const saveMarks = a => { MARK[own1()] = [...(MARK[own1()] || []).filter(m => hr(m.k) < 0 || hr(m.k) > S.n * 24), ...a]; store.set('teiten_mark', MARK) };
 function notes() {                                           /* 印の一覧と、印のあいだの変わり方 */
-  const b = $('#mk'), a = marks(); if (!b.contains(document.activeElement) || b.dataset.n !== String(a.length)) { const md = $('#mdif'); b.textContent = ''; b.append(md); b.dataset.n = a.length; a.forEach((m, i) => b.append(el('span', { class: 'm' }, el('b', {}, i + 1), el('span', { class: 'num' }, T10.ja(m.k, false)), (() => { const q = el('input', { type: 'text', maxlength: 12, 'aria-label': `印${i + 1}のことば`, on: { input(e) { m.t = e.target.value; saveMarks(a); geo = graph($('#gra'), $('#gra').parentElement.clientWidth - 20, parseFloat($('#gra').style.height), S.hit) } } }); q.value = m.t || ''; return q })(), el('button', { type: 'button', on: { click() { saveMarks(a.filter(x => x !== m)); gra() } } }, '消す')))) }
+  const b = $('#mk'), a = marks(); if (!b.contains(document.activeElement) || b.dataset.n !== String(a.length)) { const md = $('#mdif'); b.textContent = ''; b.append(md); b.dataset.n = a.length; a.forEach((m, i) => b.append(el('span', { class: 'm' }, el('b', {}, i + 1), el('span', { class: 'num' }, ja24(m.k, false)), (() => { const q = el('input', { type: 'text', maxlength: 12, 'aria-label': `印${i + 1}のことば`, on: { input(e) { m.t = e.target.value; saveMarks(a); geo = graph($('#gra'), graW(), parseFloat($('#gra').style.height), S.hit) } } }); q.value = m.t || ''; return q })(), el('button', { type: 'button', on: { click() { saveMarks(a.filter(x => x !== m)); gra() } } }, '消す')))) }
   $('#mdif').textContent = diffs().join('　／　'); $('#mk').append($('#mdif'));
 }
 function diffs() { const a = marks().filter(m => hr(m.k) <= limH()), o = []; for (let i = 1; i < a.length; i++) { const p = rowAt(hr(a[i - 1].k)), q = rowAt(hr(a[i].k)); if (!p || !q || p === q) continue; const d = (k, n, u, e) => has(p[k]) && has(q[k]) ? `${n} ${sg(q[k] - p[k], e)} ${u}` : ''; o.push([`${i}→${i + 1} の変化（${hr(q.k) - hr(p.k)}時間）`, d('t', '気温', '℃', 1), d('rh', '湿度', '%', 0), d(S.pm, '気圧', 'hPa', 1)].filter(Boolean).join('　')) } return o }
 let grab = null, full = false;
 drag($('#gra'), e => {
   if (!geo) return; const h = clamp(Math.round((e.x - geo.L) / geo.px), 0, limH());
-  if (e.type === 'leave') { if (e.e.pointerType === 'mouse') { S.hit = null; geo = graph($('#gra'), $('#gra').parentElement.clientWidth - 20, parseFloat($('#gra').style.height)); gread() } return }
+  if (e.type === 'leave') { if (e.e.pointerType === 'mouse') { S.hit = null; geo = graph($('#gra'), graW(), parseFloat($('#gra').style.height)); gread(); if (S.view === 'e') look() } return }
   if (S.tool === 'mark') {
     const a = marks(); if (e.type === 'down') { const n = a.filter(m => Math.abs(geo.X(hr(m.k)) - e.x) < 13).sort((p, q) => Math.abs(geo.X(hr(p.k)) - e.x) - Math.abs(geo.X(hr(q.k)) - e.x))[0]; if (n) grab = n; else if (a.length < 3) { grab = { k: at(h), t: '' }; saveMarks([...a, grab]) } else grab = null; full = !n && a.length >= 3 }
     if (grab && (e.type === 'move' || e.type === 'down')) { grab.k = at(h); saveMarks(a.includes(grab) || e.type === 'move' ? [...a.filter(m => m !== grab), grab] : marks()); $('#mk').dataset.n = '' } if (e.type === 'up') { grab = null }
   }
-  S.hit = h; if (e.type === 'hover') full = false; if (S.tool === 'mark' && e.type !== 'hover') gra(); else { geo = graph($('#gra'), $('#gra').parentElement.clientWidth - 20, parseFloat($('#gra').style.height), h); gread() }
+  S.hit = h; if (e.type === 'hover') full = false; if (S.tool === 'mark' && e.type !== 'hover') gra(); else { geo = graph($('#gra'), graW(), parseFloat($('#gra').style.height), h); gread(); if (S.view === 'e' && S.rows[look.at] && hr(S.rows[look.at].k) !== h) look() }
 });
 
 /* ---------- 自分の観測 ---------- */
@@ -314,7 +328,7 @@ function own() {
     el('tbody', {}, ...OWN.map(o => { const r = near(o), c = (a, q, d) => el('td', {}, has(a) && has(q) ? sg(a - q, d) : '—'); return el('tr', {}, el('th', {}, jaT(o.t)), el('td', {}, o.pl || ''), el('td', {}, o.wx || '—'), el('td', {}, fx(o.temp)), el('td', {}, fx(o.rh, 0)), el('td', {}, fx(o.p)), el('td', {}, o.wd || '—'), el('td', {}, has(o.f) ? o.f : '—'), ...(r ? [el('td', {}, T10.ja(r.k, false)), c(o.temp, r.t, 1), c(o.rh, r.rh, 0), c(o.p, r.ps, 1)] : [el('td', { colspan: 4, style: 'text-align:center' }, el('button', { class: 'lnk', type: 'button', on: { click() { getOwn(o) } } }, `${home() ? home()[3] : 'この日'}の値を取りよせる`))]), el('td', {}, el('button', { class: 'lnk', type: 'button', on: { click() { OWN = OWN.filter(q => q !== o); store.set('teiten_own', OWN); own() } } }, '消す'))) }))));
 }
 /* くらべる相手は、「取りよせる」で一度えらんだ観測所。まだえらんでいなければ、えらぶ欄を空で開いて待つ（見本の観測所を黙って使わない） */
-const home = () => { const q = store.get('teiten_st', null); return q && STN.find(s => s[0] === q[0] && s[1] === q[1]) };
+const home = () => { const q = store.get('teiten_st', null) || (Place.chosen() ? Place.get().slice(1, 3) : null); return q && STN.find(s => s[0] === q[0] && s[1] === q[1]) };
 function getOwn(o) {
   const st = home(), d = o.t.slice(0, 10); toPick(st || null); $('#dt').value = d; $('#nd').value = 1; if (st) return load(st, d.replace(/-/g, ''), 1, 'ps');
   err('観測した場所に近い観測所を選んで、「取りよせる」を押す。'); $('#pick').scrollIntoView({ block: 'center' }); PF.focus({ preventScroll: true });
@@ -335,44 +349,50 @@ $('#t-csv').onclick = () => csv(`${S.st[3]}_${S.d}_${S.n}日`, [['日時', ...TC
 /* ---------- 読みこみ ---------- */
 let tok = 0; const sleep = ms => new Promise(r => setTimeout(r, ms)), busy = (t, c) => { $('#pmsg').textContent = t || ''; $('#go').disabled = !!t; $('#go').textContent = t ? '取りよせ中 ' + c : '取りよせる' };
 const tidy = v => { const q = String(v || '').replace(/[)\]\s]/g, ''); return /^[×\/#*-]*$/.test(q) ? '' : q };   /* 観測が無い印（× や ///）は空にして、値のうしろの ) ] は取る */
-async function load(st, d, n, pm) {
+async function load(st, d, n, pm, o = {}) {
   const my = ++tok, today = T10.now().slice(0, 8), days = Array.from({ length: n }, (_, i) => T10.add(d + '00', i * 24).slice(0, 8)).filter(y => y <= today), rows = [], ng = []; stop(); err(''); let net = 0;
   for (const y of days) {
-    const key = st[1] + '_' + y; if (!JMA.mem[key] && !(window.OBS && OBS[key])) { if (net++) await sleep(300); busy(`${st[3]}　${md(y)}を取りよせている`, `${days.indexOf(y) + 1}/${days.length}`) }
+    const key = st[1] + '_' + y; if (!JMA.mem[key] && !bring(key)) { if (net++) await sleep(300); busy(`${st[3]}　${md(y)}を取りよせている`, `${days.indexOf(y) + 1}/${days.length}`) }
     try { const a = await JMA.day(st[0], st[1], st[2], y); if (a.some(r => [r.t, r.rh, r.r, r.ws, r.ps].some(has))) rows.push(...a.map(r => ({ ...r, wd: tidy(r.wd), wx: tidy(r.wx), cc: /\d/.test(r.cc) ? r.cc : '' }))); else throw new Error('この日のデータが無い') } catch (x) { ng.push([y, y === today && /データが無い/.test(x.message) ? '今日の値は、まだ出ていない' : x.message]); if (/つながらない/.test(x.message)) break } if (my !== tok) return;
   }
   busy(''); const now = T10.now(), R = rows.filter(r => r.k <= now); while (R.length && ![R[R.length - 1].t, R[R.length - 1].rh, R[R.length - 1].ws, R[R.length - 1].ps].some(has)) R.pop();
   const why = ng.map(q => `${q[1]}（${st[3]} ${md(q[0])}）`).join('。');
-  if (!R.length) { const first = !S.rows.length; if (first) await openSmp(0); err((why || 'この期間のデータが無い') + (/つながらない|開けない/.test(why) ? '。見本は、つながらなくても使える。' : '。') + (first ? '見本を出している。' : `いま出ているのは ${stName(S.st)} ${span()}。`)); return }
-  Object.assign(S, { st, d, rows: R, hit: null, cmp: false }); S.n = Math.max(1, Math.ceil(hr(R[R.length - 1].k) / 24)); S.k = Math.max(0, R.findIndex(r => hr(r.k) % 3 === 0 && has(r.t))); S.lim = R.length - 1; const L = readList(); if (L.length) { const i = R.findIndex(r => r.k === L[L.length - 1][0]); if (i >= 0) S.lim = i }
-  S.pm = L.some(q => has(q[1].p)) || ownIn().some(o => has(o.p)) || !R.some(r => has(r.p)) ? 'ps' : pm || 'ps'; if (why) err(why); url(); $('#mk').dataset.n = ''; draw();
+  if (!R.length) { const first = !S.rows.length; if (first) await openSmp(0, false); err((why || 'この期間のデータが無い') + (/つながらない|開けない/.test(why) ? '。見本は、つながらなくても使える。' : '。') + (first ? '見本を出している。' : `いま出ているのは ${stName(S.st)} ${span()}。`)); return }
+  Object.assign(S, { st, d, rows: R, hit: null, cmp: false }); S.n = Math.max(1, Math.ceil(hr(R[R.length - 1].k) / 24)); S.k = Math.max(0, R.findIndex(r => hr(r.k) % 3 === 0 && has(r.t))); S.lim = R.length - 1; const L = readList(); if (L.length) { const i = R.findIndex(r => r.k === L[L.length - 1][0]); if (i >= 0) S.lim = i } else if (S.view === 'e') S.lim = Math.min(R.length - 1, Math.max(0, R.findIndex(r => hr(r.k) >= 6)))
+  if (o.keep != null) S.lim = Math.min(o.keep, R.length - 1);
+  S.src = o.src || ''; S.oth = o.oth || null; S.pm = L.some(q => has(q[1].p)) || ownIn().some(o => has(o.p)) || !R.some(r => has(r.p)) ? 'ps' : pm || 'ps'; if (why) err(why); url(); $('#mk').dataset.n = ''; draw();
 }
 /* 帯（#err）は、次に取りよせるか、えらびなおすまで消さない */
-const openSmp = i => { const q = SMP[i]; sel.value = String(i); $('#pick').hidden = true; return load(STN.find(s => s[0] === q[0] && s[1] === q[1]), q[2], q[3], q[5]) };
-const url = () => { try { const u = new URL(location); u.search = new URLSearchParams({ st: S.st[1], d: S.d, n: S.n, v: S.view }); history.replaceState(null, '', u) } catch (_) { } };
+const openSmp = (i, keep = true) => { const q = SMP[i]; sel.value = String(i); $('#pick').hidden = true; if (spec()) toView('e'); return load(STN.find(s => s[0] === q[0] && s[1] === q[1]), q[2], q[3], q[5]) };
+const url = () => { try { const u = new URL(location); if (u.searchParams.get('r')) return; u.search = new URLSearchParams(S.view === 'kura' || S.view === 'umi' ? { v: S.view } : { st: S.st[1], d: S.d, n: S.n, v: S.view }); history.replaceState(null, '', u) } catch (_) { } };
 
 /* ---------- 全体 ---------- */
-const VIEWS = { kei: '計器を読む', gra: 'グラフ', own: '自分の観測', tab: '表' };
-const D = { kei, gra, own, tab }, ctl = {
-  gra: [seg([['look', '値を読む'], ['mark', '印を置く']], 'look', k => { S.tool = k; S.hit = null; gra() }), seg([['p', '海面'], ['ps', '現地']], S.pm, k => { S.pm = k; gra() }), ck('気象庁の値', true, v => { S.jma = v; gra() }), ck('読んだ値', true, v => { S.yomi = v; gra() }), ck('自分の観測', true, v => { S.own = v; gra() })],
+const kw = e => { e.classList.add('kw'); return e };
+const VIEWS = { e: '絵とグラフ', kei: '計器を読む', gra: 'グラフ', own: '自分の観測', tab: '表' }, ALLV = [...Object.keys(VIEWS), 'kura', 'umi'];
+const D = { e: gra, kei, gra, own, tab, kura, umi }, ctl = {
+  gra: [seg([['look', '値を読む'], ['mark', '印を置く']], 'look', k => { S.tool = k; S.hit = null; gra() }), seg([['p', '海面'], ['ps', '現地']], S.pm, k => { S.pm = k; gra() }), kw(ck('気象庁の値', true, v => { S.jma = v; gra() })), kw(ck('読んだ値', true, v => { S.yomi = v; gra() })), kw(ck('自分の観測', true, v => { S.own = v; gra() }))],
   tab: [seg([['1', '1時間ごと'], ['3', '3時間ごと']], '3', k => { S.step = +k; tab() })],
 };
-const pseg = el('span', { class: 'row', style: 'gap:6px' }, '気圧', ctl.gra[1]), pmSet = ctl.gra[1].set; ctl.gra[1] = pseg;
-const vseg = seg(Object.entries(VIEWS), S.view, k => setView(k)); $('#ctl').append(vseg, ...ctl.gra, ...ctl.tab);
-function setView(v) { stop(); S.view = v; vseg.set(v); S.hit = null; url(); draw() }
+const pseg = el('span', { class: 'row', style: 'gap:6px' }, '気圧', ctl.gra[1]), pmSet = ctl.gra[1].set; ctl.gra[1] = kw(pseg); ctl.e = [ctl.gra[0]]; const toolSet = k => { S.tool = k; ctl.gra[0].set(k) };
+const vseg = seg(Object.entries(VIEWS), S.view, k => setView(k)); for (const k of ['own', 'tab']) kw($(`[data-k=${k}]`, vseg));
+const more = el('button', { type: 'button', id: 'more', 'aria-pressed': 'false', on: { click() { setMore(!document.body.classList.contains('more')) } } }, 'くわしく'), setMore = v => { document.body.classList.toggle('more', v); more.setAttribute('aria-pressed', String(v)); try { sessionStorage.setItem('kk_teiten_more', v ? '1' : '') } catch (_) { } if (!v && (S.view === 'own' || S.view === 'tab')) return setView('e'); draw() };
+$('#ctl').append(vseg, more, ...ctl.gra, ...ctl.tab);
+const toView = v => { S.view = v; vseg.set(v); if (v === 'own' || v === 'tab') document.body.classList.add('more'), more.setAttribute('aria-pressed', 'true') };
+function setView(v) { stop(); toView(v); S.hit = null; url(); draw() }
 function draw() {
-  if (!S.rows.length) return; for (const k in VIEWS) { $('#v-' + k).hidden = k !== S.view; for (const e of ctl[k] || []) e.style.display = k === S.view ? '' : 'none' }
+  if (!S.rows.length) return; for (const k of ALLV) if (k !== 'e') $('#v-' + k).hidden = k !== S.view && !(k === 'gra' && S.view === 'e'); for (const e of new Set(Object.values(ctl).flat())) e.style.display = (ctl[S.view] || []).includes(e) ? '' : 'none'; more.style.display = spec() ? 'none' : '';
   const i = S.view === 'kei' ? S.k : S.lim, t = $('#tm'), o = S.view === 'own'; for (const q of ['#now', '#prev', '#tm', '#next', '#play']) $(q).hidden = o;
-  t.max = S.rows.length - 1; t.value = i; $('#plc').textContent = S.st[3]; $('#what').textContent = S.view === 'kei' ? 'いまの時刻' : 'ここまで見せる'; $('#when').textContent = T10.ja(S.rows[i].k); pmSet(S.pm); $$('button', $('#stp')).forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.k === S.step))); $$('button', ctl.tab[0]).forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.k === S.step)));
+  t.min = S.view === 'umi' ? 2 : 0; t.step = stride(); t.max = S.rows.length - 1; t.value = i; $('#plc').textContent = S.st[3]; $('#what').textContent = S.view === 'gra' || S.view === 'tab' ? 'ここまで見せる' : Guide.r && S.view !== 'umi' && Place.chosen() && S.st[1] !== Place.get()[2] ? `${Place.get()[3]}に近い所の日` : ''; $('#oth').hidden = !S.oth || spec(); $('#when').textContent = S.view === 'kura' || (S.view === 'e' && S.two) ? '' : ja24(S.rows[i].k);      /* 絵が2つならぶときは、日時は絵の中に出る */ pmSet(S.pm); $$('button', $('#stp')).forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.k === S.step))); $$('button', ctl.tab[0]).forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.k === S.step)));
   src(); D[S.view]();
 }
-const goK = i => { if (i < 0 || !S.rows.length) return; if (S.view === 'kei') { S.k = clamp(i, 0, S.rows.length - 1); S.cmp = false } else { S.lim = clamp(i, 0, S.rows.length - 1); if (S.hit > limH()) S.hit = null } draw() }, nowK = () => S.view === 'kei' ? S.k : S.lim;
+const goK = i => { if (i < 0 || !S.rows.length) return; if (S.view === 'umi') i = 2 + 3 * Math.max(0, Math.round((i - 2) / 3)); if (S.view === 'kei') { S.k = clamp(i, 0, S.rows.length - 1); S.cmp = false } else { S.lim = clamp(i, 0, S.rows.length - 1); if (S.hit > limH()) S.hit = null } draw() }, nowK = () => S.view === 'kei' ? S.k : S.lim;
 let timer = 0; const stop = () => { clearInterval(timer); timer = 0; $('#play').textContent = '再生' };
-$('#prev').onclick = () => { stop(); goK(Math.max(0, nowK() - 1)) }; $('#next').onclick = () => { stop(); goK(nowK() + 1) }; $('#tm').oninput = e => { stop(); goK(+e.target.value) };
-$('#play').onclick = () => { if (timer) return stop(); if (!S.rows.length) return; if (nowK() >= S.rows.length - 1) goK(0); $('#play').textContent = '止める'; timer = setInterval(() => nowK() >= S.rows.length - 1 ? stop() : goK(nowK() + 1), S.view === 'kei' ? 800 : 400) };
+const stride = () => S.view === 'umi' ? 3 : 1;
+$('#prev').onclick = () => { stop(); goK(Math.max(S.view === 'umi' ? 2 : 0, nowK() - stride())) }; $('#next').onclick = () => { stop(); goK(nowK() + stride()) }; $('#tm').oninput = e => { stop(); goK(+e.target.value) };
+$('#play').onclick = () => { if (timer) return stop(); if (!S.rows.length) return; if (nowK() >= S.rows.length - 1) goK(0); $('#play').textContent = '止める'; timer = setInterval(() => nowK() >= S.rows.length - 1 ? stop() : goK(nowK() + stride()), S.view === 'gra' ? 400 : 800) };
 function src() {
   const e = $('#src'), A = (t, u) => el('a', { href: u, target: '_blank', rel: 'noopener' }, t); e.textContent = '';
-  e.append(A('気象庁（過去の気象データ検索）', 'https://www.data.jma.go.jp/stats/etrn/index.php'), 'の値を加工して作成。値は1時間ごとの観測で、風力は風速から決めた。'); if (S.view === 'kei') e.append('計器の絵は、その時刻の値を針と液の高さで表した。湿球の温度は、湿度と気圧から計算した。気圧計は、観測所の高さの値（現地）をさす。'); if (S.view === 'own' || (S.view === 'gra' && S.own && ownIn().length)) e.append('■は自分で観測した値。');
+  e.append(A('気象庁（過去の気象データ検索）', 'https://www.data.jma.go.jp/stats/etrn/index.php'), 'の値を加工して作成。値は1時間ごとの観測で、風力は風速から決めた。'); if (S.view === 'kei') e.append('計器の絵は、その時刻の値を針と液の高さで表した。湿球の温度は、湿度と気圧から計算した。気圧計は、観測所の高さの値（現地）をさす。'); if (S.view === 'own' || (isG() && S.own && ownIn().length)) e.append('■は自分で観測した値。'); if (S.view === 'kura' || S.view === 'e') e.append('絵の雲の量は、雲量の観測が無い時刻では、天気から決めた。'); if (S.view === 'umi') e.append('海岸線: Natural Earth。'); if (S.src) e.append(S.src);
 }
 
 /* 記録 */
@@ -397,36 +417,48 @@ function ownTable(list) {
   return { title: '■　自分の観測' + (any ? `　　ちがい＝自分 − 気象庁（${S.st[3]}）` : ''), head: ['日時', '場所', '天気', '気温 ℃', '湿度 %', '気圧 hPa', '風向', '風力', ...(any ? ['くらべた時刻', 'ちがい ℃', 'ちがい %', 'ちがい hPa'] : [])], rows: list.map((o, i) => [jaT(o.t), o.pl || '—', o.wx || '—', fx(o.temp), fx(o.rh, 0), fx(o.p), o.wd || '—', has(o.f) ? String(o.f) : '—', ...(any ? R[i] ? [T10.ja(R[i].k, false), d(o.temp, R[i].t, 1), d(o.rh, R[i].rh, 0), d(o.p, R[i].ps, 1)] : ['—', '—', '—', '—'] : [])]) };
 }
 function graphPic(H) { const c = el('canvas'), q = graph(c, RW, H); if (q.free < 190) graph(c, RW, Math.ceil(H + 190 - q.free)); return c }
-function meterSheet() { const c = el('canvas'), W = 1360, H = 470, g = fitCanvas(c, W, H), M = meters(); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); for (const [k, x, y, w, h] of [['hyg', 0, 0, 330, 470], ['p', 350, 40, 380, 380], ['w', 740, 0, 300, 230], ['f', 1050, 0, 300, 230], ['r', 780, 245, 300, 220]]) { g.save(); g.translate(x, y); M[k](g, w, h); g.restore() } const v = cur(), r = S.rows[S.k]; if (has(v.wd) && has(v.f)) { txt(g, '読んだ値の記号', 1200, 262, 13, 'center', INK, '700'); symbol(g, 1200, 360, r.wx, v.wd === 'なし' ? null : dirDeg(v.wd), +v.f, 1.9) } return c }
+function meterSheet() { const c = el('canvas'), W = Guide.r ? 1080 : 1360, H = 470, g = fitCanvas(c, W, H), M = meters(); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  if (Guide.r) { for (const [k, x, y, w, h] of [['hyg', 0, 0, 330, 470], ['w', 360, 60, 340, 340], ['f', 730, 60, 340, 340]]) { g.save(); g.translate(x, y); M[k](g, w, h); g.restore() } return c }      /* 天気と雲量の答えが入る雨量計は、かかない */
+  for (const [k, x, y, w, h] of [['hyg', 0, 0, 330, 470], ['p', 350, 40, 380, 380], ['w', 740, 0, 300, 230], ['f', 1050, 0, 300, 230], ['r', 780, 245, 300, 220]]) { g.save(); g.translate(x, y); M[k](g, w, h); g.restore() } const v = cur(), r = S.rows[S.k]; if (has(v.wd) && has(v.f)) { txt(g, '読んだ値の記号', 1200, 262, 13, 'center', INK, '700'); symbol(g, 1200, 360, r.wx, v.wd === 'なし' ? null : dirDeg(v.wd), +v.f, 1.9) } return c }
 $('#rec').onclick = () => {
   if (!S.rows.length) return; if (S.view === 'own' && !OWN.length) { $('#o-msg').textContent = '記録する観測が、まだ無い。'; return }
   stop(); let source = $('#src').textContent; const r = S.rows[S.k], f = (o, u = '　') => COL.filter(c => has(o[c[0]])).map(c => `${c[1]} ${show(c, o[c[0]])}${{ dry: ' ℃', wet: ' ℃', rh: ' %', p: ' hPa', r: ' mm' }[c[0]] || ''}`).join(u); let lines, images, title, file;
-  if (S.view === 'kei') { const v = cur(), T = truth(r), q = {}; for (const c of COL) if (has(v[c[0]])) q[c[0]] = T[c[0]]; title = `定点観測　${stName(S.st)}　${T10.ja(r.k)}`; file = `計器_${S.st[3]}_${r.k}`; const t = readTable(1e9), P = pile([meterSheet()], t.rows.length > (f(v) ? 1 : 0) ? [t] : []); lines = ['読んだ値: ' + (f(v) || 'まだ書いていない'), ...(S.cmp && f(v) ? ['気象庁の値: ' + f(q) + '（湿球は計算）'] : []), ...P.lines]; images = [P.image] }
+  if (S.view === 'kei') { const v = cur(), T = truth(r), q = {}; for (const c of COL) if (has(v[c[0]])) q[c[0]] = T[c[0]]; title = `定点観測　${stName(S.st)}　${T10.ja(r.k)}`; file = `計器_${S.st[3]}_${r.k}`; const t = readTable(1e9), P = Guide.r ? { image: meterSheet(), lines: [] } : pile([meterSheet()], t.rows.length > (f(v) ? 1 : 0) ? [t] : []); lines = ['読んだ値: ' + (f(v) || 'まだ書いていない'), ...((S.cmp || (Guide.r && SY.cmp)) && f(v) ? ['気象庁の値: ' + f(q) + '（湿球は計算）'] : []), ...P.lines]; images = [P.image]; if (SY.at === S.st[1] + r.k && (SY.wx || SY.deg != null)) { images.push(symPic()); lines.push('自分でかいた記号: ' + symJa(SY)) } }
+  else if (S.view === 'kura') { K.hit = null; K.tool = 'look'; ktl.set('look'); kura(); const P = el('canvas', { width: $('#ks1').width, height: $('#ks1').height * 2 + 12 }), g = P.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, P.width, P.height); g.drawImage($('#ks1'), 0, 0); g.drawImage($('#ks2'), 0, $('#ks1').height + 12); title = `晴れの日と雨の日　${stName(K.st)}`; file = `晴れの日と雨の日_${K.st[3]}`; lines = [`晴れの日 ${K.d[0].slice(0, 4)}年${md(K.d[0])}　雨の日 ${K.d[1].slice(0, 4)}年${md(K.d[1])}　グラフは${KE[K.el][0]}${K.pen.some(s => s.e === K.el) ? '（点線＝自分の予想）' : ''}`]; images = [P, $('#kg')] }
+  else if (S.view === 'umi') { U.hit = null; umi(); const u = U.L[U.i], q = U.L.map(u => { const e = Object.entries(U.ans[u[2]] || {}).filter(a => a[1]); return e.length ? `${u[0]}の自分の答え: ${e.map(([h, k]) => `${h}時 ${UQ.find(z => z[0] === k)[1]}`).join('　')}` : '' }).filter(Boolean); title = `海のそばの風　${stName(S.st)}　${span()}`; file = `海のそばの風_${u[0]}`; lines = q.length ? q : ['自分の答え: まだ決めていない']; images = [$('#um'), $('#ug')] }
   else if (S.view === 'own') {                               /* 自分の観測: いつも表。いまの期間に観測が入っているときだけグラフも付ける */
     const a = OWN[0].t.slice(0, 10), z = OWN[OWN.length - 1].t.slice(0, 10), ja = t => jaT(t + 'T00:00').split(' ')[0], keep = [S.own, S.lim, S.jma]; S.own = S.jma = true; S.lim = S.rows.length - 1;
     const inn = ownIn().length > 0, P = pile(inn ? [graphPic(430)] : [], [ownTable(OWN)]); title = `自分の観測　${ja(a)}${z === a ? '' : '〜' + ja(z)}`; file = `自分の観測_${a.replace(/-/g, '')}`; lines = [...(inn ? [`グラフ: ${stName(S.st)}　${span()}　${legend(RW)}`] : []), ...P.lines]; images = [P.image]; [S.own, S.lim, S.jma] = keep;
     if (!inn && !OWN.some(near)) source = '自分で観測した値。気象庁の値は入っていない。';
   }
-  else { const T = [...(S.yomi && S.view === 'gra' ? [readTable(limH())] : []), ...(S.own && S.view === 'gra' ? [ownTable(ownIn().filter(o => hOwn(o.t) <= limH() + .5))] : [])], P = pile([graphPic(T.some(t => t.rows.length) ? 460 : 640)], T); title = `定点観測　${stName(S.st)}　${span()}`; file = `グラフ_${S.st[3]}_${S.d}`; lines = [legend(RW), ...marks().filter(m => hr(m.k) <= limH()).map((m, i) => { const q = rowAt(hr(m.k)); return `印${i + 1}　${T10.ja(m.k, false)}　${m.t || ''}${q ? `　${fx(q.t)} ℃・${fx(q.rh, 0)} %・${fx(q[S.pm])} hPa・${q.wd || '—'} 風力 ${force(q.ws) ?? '—'}` : ''}` }), ...diffs(), ...P.lines]; images = [P.image] }
+  else { const T = [...(S.yomi && isG() ? [readTable(limH())] : []), ...(S.own && isG() ? [ownTable(ownIn().filter(o => hOwn(o.t) <= limH() + .5))] : [])], P = pile([graphPic(T.some(t => t.rows.length) ? 460 : 640)], T); title = `定点観測　${stName(S.st)}　${span()}`; file = `グラフ_${S.st[3]}_${S.d}`; lines = [legend(RW), ...marks().filter(m => hr(m.k) <= limH()).map((m, i) => { const q = rowAt(hr(m.k)); return `印${i + 1}　${ja24(m.k, false)}　${m.t || ''}${q ? `　${fx(q.t)} ℃・${fx(q.rh, 0)} %・${fx(q[S.pm])} hPa・${q.wd || '—'} 風力 ${force(q.ws) ?? '—'}` : ''}` }), ...diffs(), ...P.lines]; if (S.view === 'e') { S.hit = null; const keep = S.two; S.two = marks().length > 1; gra(); images = [$('#sc'), $('#gra')].map(c => { const q = el('canvas', { width: c.width, height: c.height }); q.getContext('2d').drawImage(c, 0, 0); return q }); file = `絵とグラフ_${S.st[3]}_${S.d}`; lines.unshift(S.two ? '絵は、印1と印2の時刻' : `絵は ${ja24(S.rows[S.lim].k, false)}`); S.two = keep; gra() } else images = [P.image] }
   record({ title, lines, images, src: source, file });
 };
 
 /* えらぶ所 */
-const sel = $('#case'), g1 = el('optgroup', { label: '教科書の図' }), g2 = el('optgroup', { label: 'ほかの日' });
-SMP.forEach((q, i) => { const s = STN.find(s => s[0] === q[0] && s[1] === q[1]), y = q[2]; (q[4] ? g1 : g2).append(el('option', { value: i }, `${s[3]}　${y.slice(0, 4)}年${md(y)}から${q[3]}日${q[4] ? `　教科書 ${q[4]}` : ''}`)) });
-sel.append(g1, g2, el('optgroup', { label: '自分で選ぶ' }, el('option', { value: 'own' }, '観測所と日付を選ぶ')));
+const sel = $('#case'), days = (s, y, n) => `${s[3]}　${y.slice(0, 4)}年${md(y)}から${n}日`;
+function fillCase() {
+  hiSet(); const v = sel.value, g = (label, ...o) => el('optgroup', { label }, ...o), o = (value, t) => el('option', { value }, t); sel.textContent = '';
+  if (HL.days.length) sel.append(g('天気が急に変わった日', ...HL.days.map((d, i) => o('hi' + i, days(HL.st, d[0], d[1]))))); const c = [window.HARE ? o('kura', '晴れの日と雨の日') : null, window.UMI ? o('umi', '海のそばの、夏の1日') : null].filter(Boolean); if (c.length) sel.append(g('くらべる', ...c));
+  sel.append(g('ほかの日', ...SMP.map((q, i) => o(i, days(STN.find(s => s[0] === q[0] && s[1] === q[1]), q[2], q[3])))), g('自分で選ぶ', o('own', '観測所と日付を選ぶ'))); if ([...sel.options].some(q => q.value === v)) sel.value = v;
+}
+fillCase();
 const PF = $('#pf'), SN = $('#sn'), ymd = y => `${y.slice(0, 4)}-${y.slice(4, 6)}-${y.slice(6, 8)}`;
 PF.append(el('option', { value: '', disabled: true }, '県を選ぶ'), ...Object.entries(PREF).filter(([k]) => STN.some(s => s[0] === k)).map(([k, v]) => el('option', { value: k }, v))); $('#nd').append(...[1, 2, 3, 4, 5].map(n => el('option', { value: n }, n + '日'))); $('#nd').value = 3;
 const fillSn = () => { SN.textContent = ''; if (!PF.value) SN.append(el('option', { value: '' }, '観測所')); for (const [t, l] of [['s', '気圧と天気もある所'], ['a', 'アメダス']]) { const a = STN.filter(s => s[0] === PF.value && s[2] === t); if (a.length) SN.append(el('optgroup', { label: l }, ...a.map(s => el('option', { value: s[1] }, s[3])))) } };
 PF.onchange = fillSn;
 function toPick(st = S.st) { $('#pick').hidden = false; sel.value = 'own'; $('#dt').max = ymd(T10.now()); PF.value = st ? st[0] : ''; fillSn(); if (st) SN.value = st[1]; if (S.st) { $('#dt').value = ymd(S.d); $('#nd').value = S.n } }
-sel.onchange = () => { err(''); if (sel.value === 'own') { toPick(); draw() } else openSmp(+sel.value) };
+sel.onchange = () => { err(''); const v = sel.value; if (v === 'own') { if (spec()) toView('e'); toPick(); draw() } else if (v === 'kura') openKura(); else if (v === 'umi') openUmi(0); else if (v.startsWith('hi')) openHi(+v.slice(2)); else openSmp(+v) };
+/* 「場所」がえらび直されたとき */
+addEventListener('place', () => { fillCase(); if (Guide.r) { DAY = ''; if (Guide.box) Guide.go(0) } else if (S.view === 'umi') openUmi(0); else if (S.view === 'kura') openKura(); else if (HL.days.length) openHi(0) });
 $('#go').onclick = () => { const v = $('#dt').value, d = v.replace(/-/g, ''); if (!/^\d{8}$/.test(d) || v < '1980-01-01' || d > T10.now().slice(0, 8)) { err('取りよせられるのは 1980年1月1日から今日まで。'); return } const st = STN.find(s => s[0] === PF.value && s[1] === SN.value); if (!st) { err('県と観測所を選ぶ。'); return } store.set('teiten_st', [st[0], st[1]]); load(st, d, +$('#nd').value, 'ps') };
 let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 120) });
-addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $('dialog[open]') || S.view === 'own') return; if (e.key === 'ArrowLeft') { stop(); goK(Math.max(0, nowK() - 1)) } if (e.key === 'ArrowRight') { stop(); goK(nowK() + 1) } });
+addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || $('dialog[open]') || S.view === 'own') return; if (e.key === 'ArrowLeft') $('#prev').click(); if (e.key === 'ArrowRight') $('#next').click() });
 {
   const q = new URL(location).searchParams, st = STN.find(s => s[1] === q.get('st')), d = q.get('d') || '', n = clamp(parseInt(q.get('n')) || 1, 1, 5), i = SMP.findIndex(s => s[1] === q.get('st') && s[2] === d && s[3] === n);
   const okd = /^\d{8}$/.test(d) && T10.of(T10.date(d + '00')) === d + '00' && d >= '19800101' && d <= T10.now().slice(0, 8);
-  if (VIEWS[q.get('v')]) S.view = q.get('v'); else if (st) S.view = 'gra'; vseg.set(S.view); PF.value = '46'; fillSn(); SN.value = '47670';
-  if (i >= 0) openSmp(i); else if (st && okd) { sel.value = 'own'; $('#pick').hidden = false; $('#dt').max = ymd(T10.now()); PF.value = st[0]; fillSn(); SN.value = st[1]; $('#dt').value = ymd(d); $('#nd').value = n; load(st, d, n, 'ps') } else openSmp(0).then(() => { if (q.get('st')) err('その観測所か日付が見つからない。見本を出している。') });
+  try { if (sessionStorage.getItem('kk_teiten_more') && !q.get('r')) setMore(true) } catch (_) { }
+  toView(VIEWS[q.get('v')] ? q.get('v') : st ? 'gra' : 'e'); const p = Place.get(); PF.value = p[1]; fillSn(); SN.value = p[2];
+  if (q.get('r')) { /* おすすめ。場面は Guide が作る。前に使った人の読んだ値は消しておく */ for (const k in READ) if (k.startsWith('os_')) delete READ[k]; store.set('teiten_read', READ) } else if (q.get('v') === 'umi') openUmi(0); else if (q.get('v') === 'kura') openKura(); else if (!st && !q.get('st') && Place.chosen() && HL.days.length) openHi(0); else if (i >= 0) openSmp(i); else if (st && okd) { sel.value = 'own'; $('#pick').hidden = false; $('#dt').max = ymd(T10.now()); PF.value = st[0]; fillSn(); SN.value = st[1]; $('#dt').value = ymd(d); $('#nd').value = n; load(st, d, n, 'ps') } else openSmp(0).then(() => { if (q.get('st')) err('その観測所か日付が見つからない。見本を出している。') });
 }
+Guide.run({ set: setScene, rec: () => $('#rec').click() });

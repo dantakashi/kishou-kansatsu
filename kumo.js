@@ -2,7 +2,7 @@
 /* 雲のできる高さ。気球の観測（本物）の横で、地上の空気のかたまり（計算）を持ち上げる */
 shell('kumo.html');
 const ZMAX = 13000, DZ = 10, NZ = ZMAX / DZ + 1;
-const S = { id: '', name: '', k: '', b: null, T0: 0, R0: 0, P: null, h: 0, max: 0, pre: null, rd: [null, null], seen: false, real: false, ex: false, cmp: false, auto: false, view: 4000, hit: null, vh: null, say: '',
+const S = { id: '', name: '', k: '', b: null, T0: 0, R0: 0, P: null, h: 0, max: 0, pre: null, rd: [null, null], seen: false, real: false, ex: false, cmp: false, auto: false, view: 4000, hit: null, vh: null, say: '', pic: true, hold: false, res: [], hum: [], base: null,
   get read() { return this.rd[+this.ex] }, set read(v) { this.rd[+this.ex] = v } };      /* 図から読んだ高さは、計算ごとに別に持つ */
 const C = { sky: $('#sky'), vap: $('#vap') };
 const GRN = '#157f63', GRN1 = '#cfe9df';
@@ -63,7 +63,7 @@ const at = h => { const i = clamp(Math.round(h / DZ), 0, NZ - 1), P = S.P; retur
 /* ---------- 左の図 ---------- */
 const M = { l: 56, r: 12, t: 24, b: 38 }, HOT = '#f4c0ab', CLD = '#a9caf0';
 const small = () => innerWidth <= 900;
-const canH = c => small() ? (c === C.sky ? 330 : 230) : clamp(Math.floor(innerHeight - ($('#skyw').getBoundingClientRect().top + scrollY) - 74), 220, 640);   /* 左右で同じ高さ */
+const canH = c => small() ? (c === C.sky ? 330 : 230) : clamp(Math.floor(innerHeight - ($('#skyw').getBoundingClientRect().top + scrollY) - (Guide.r ? 62 : 74)), 190, 640);   /* 左右で同じ高さ */
 const ring = (x, a, b, r = 5.5) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 2.4; x.strokeStyle = INK; x.stroke() };
 const dia = (x, a, b, r = 7) => { x.beginPath(); x.moveTo(a, b - r); x.lineTo(a + r, b); x.lineTo(a, b + r); x.lineTo(a - r, b); x.closePath(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = INK; x.fill() };
 const RND = Array.from({ length: 200 }, (_, i) => Math.abs(Math.sin(i * 12.9898 + 4) * 43758.5453) % 1);
@@ -75,8 +75,9 @@ function bag(x, cx, cy, r, s) {
   for (let i = 0; i < n; i++) { const a = i * 2.39996, d = r * .84 * Math.sqrt((i + .5) / n); x.beginPath(); x.arc(cx + d * Math.cos(a), cy + d * Math.sin(a), q, 0, 7); if (wet.has(i)) { x.fillStyle = GRN; x.fill() } else { x.fillStyle = '#fff'; x.fill(); x.lineWidth = 1.1; x.strokeStyle = GRN; x.stroke() } }
 }
 
+/* 「絵」は kumo.e.js が描く */
 function drawSky() {
-  if (!S.b) return; const W = $('#skyw').clientWidth, H = canH(C.sky), x = fitCanvas(C.sky, W, H), b = S.b, top = S.view, P = S.P, nar = W < 560; M.t = S.cmp && nar ? 42 : 24;
+  if (!S.b) return; if (S.pic) return picSky(); const W = $('#skyw').clientWidth, H = canH(C.sky), x = fitCanvas(C.sky, W, H), b = S.b, top = S.view, P = S.P, nar = W < 560; M.t = S.cmp && nar ? 42 : 24;
   const hw = S.real ? (nar ? 76 : 120) : 0, gap = S.real ? 26 : 0, pw = W - M.l - M.r - hw - gap, ph = H - M.t - M.b, y0 = M.t + ph, R0 = nar ? 17 : 21, Y = h => y0 - h / top * ph;
   const vis = b.filter(v => v.h <= top).map(v => v.t).concat(P.T[0], P.T[top / DZ], env(top, 't') ?? P.T[0]);
   const lo = Math.floor((Math.min(...vis) - 1) / 5) * 5; let hi = Math.ceil((Math.max(...vis) + 1) / 5) * 5; while ((hi - S.T0) / (hi - lo) * pw < 2 * R0 + 26) hi += 5;
@@ -133,7 +134,7 @@ function drawSky() {
 
 /* ---------- 右の図（教科書 p.190 図1 と同じ形） ---------- */
 function drawVap() {
-  if (!S.b) return; const W = $('#vapw').clientWidth, H = canH(C.vap), x = fitCanvas(C.vap, W, H), L = 40, R = 14, T = 24, B = 38, pw = W - L - R, ph = H - T - B, y0 = T + ph, P = S.P, s = at(S.h);
+  if (!S.b) return; if (S.pic) return picVap(); const W = $('#vapw').clientWidth, H = canH(C.vap), x = fitCanvas(C.vap, W, H), L = 40, R = 14, T = 24, B = 38, pw = W - L - R, ph = H - T - B, y0 = T + ph, P = S.P, s = at(S.h);
   const hi = Math.ceil((S.T0 + 3) / 5) * 5, lo = Math.min(hi - 30, Math.floor(Math.min(P.T[S.view / DZ], S.T0 - 20) / 10) * 10), my = Math.max(P.g0 * 1.3, Math.min(satg(S.T0) * 1.1, P.g0 * 4), .5), st = [.1, .2, .5, 1, 2, 5, 10].find(v => my / v <= 7) || 10, ym = Math.ceil(my / st) * st;
   const X = t => L + (t - lo) / (hi - lo) * pw, Y = g => y0 - g / ym * ph; S.vgeo = { X, Y, lo, hi, L, pw, T: v => lerp(lo, hi, clamp((v - L) / pw, 0, 1)) };
   x.font = '12px ' + FONT; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
@@ -165,25 +166,26 @@ function drawVap() {
 const CALC = ['100 m で 1 ℃、水滴ができたあとは 0.5 ℃ 下がる', '100 m で 1 ℃、水滴ができたあとは気圧から計算'];
 function words() {
   if (!S.b) return; const s = at(S.h), e = env(S.h, 't'), rh = s.wet ? 100 : Math.min(99, Math.round(s.v / s.sat * 100));
-  $('#when').textContent = `${S.name}の気球　${T10.ja(S.k)}`;
+  $('#when').textContent = `${S.name}の気球　${T10.ja(S.k)}`; const nr = $('#near'); if (nr) nr.textContent = Guide.r && Place.chosen() && Guide.r.id === 'kumo1' ? `気球を上げているのは全国で15か所くらい。${Place.get()[3]}に近い所を出している` : '';
   $('#read').textContent = S.hit ? `気球（観測）　地上から ${fx(S.hit.h, 0)} m　気温 ${fx(S.hit.t)} ℃` + (S.real ? `　湿度 ${fx(S.hit.rh, 0)}${S.hit.rh == null ? '（観測なし）' : ' %'}` : '')
-    : `空気のかたまり　地上から ${S.h} m　気温 ${fx(s.t)} ℃　湿度 ${rh} %` + (S.cmp ? `　｜　まわりの気温（気球）${e == null ? '観測なし' : fx(e) + ' ℃'}` : '');
-  $('#lgw').hidden = S.max < S.P.ic * DZ; $('#wname').textContent = s.t < 0 ? '水滴・氷の粒' : '水滴';
+    : `${S.pic ? 'ふくろ' : '空気のかたまり'}　地上から ${S.h} m　気温 ${fx(s.t)} ℃　湿度 ${rh} %` + (S.cmp ? `　｜　まわりの気温（気球）${e == null ? '観測なし' : fx(e) + ' ℃'}` : '');
+  for (const e of $$('.fig')) e.hidden = S.pic; $('#lgw').hidden = S.pic || S.max < S.P.ic * DZ; $('#wname').textContent = s.t < 0 ? '水滴・氷の粒' : '水滴';
   $('#vread').textContent = S.vh != null ? `気温 ${fx(S.vh)} ℃ の飽和水蒸気量 ${fx(satg(S.vh))} g/m³` : `空気 1 m³ に　水蒸気 ${fx(s.v)} g　${s.t < 0 ? '水滴・氷の粒' : '水滴'} ${fx(s.w)} g`;
   $('#calc').textContent = CALC[+S.ex];
-  $('#note').textContent = S.ex ? 'ふくらむと、1 m³ の中の水蒸気は少なくなる' : S.cmp ? '本当は、あたたかい空気では 0.5 ℃ より小さく、冷たい空気では大きい' : '';
-  const st = S.pre == null ? 0 : S.read == null ? 1 : S.real ? 3 : 2;
+  const nt = $('#note'); nt.hidden = S.pic && !(S.ex && S.h > 0); if (S.pic) nt.textContent = nt.hidden ? '' : `ふくろは ${fx(s.x)} 倍にふくらんだ。だから、空気 1 m³ の中の水（水蒸気と水滴）は、${fx(S.P.g0)} g から ${fx(s.g)} g にへった。`; else nt.textContent = S.ex ? 'ふくらむと、1 m³ の中の水蒸気は少なくなる' : S.cmp ? '本当は、あたたかい空気では 0.5 ℃ より小さく、冷たい空気では大きい' : '';
+  const st = S.pre == null ? 0 : S.read == null ? 1 : S.real ? 3 : 2, use = Guide.r ? Guide.r.steps[Guide.i].use || [] : [], lock = S.pre == null && !S.hold;      /* lock＝予想がまだなので、ふくろは上げられない */
   const lo = S.bd.length && S.bd[0][0] < THIN, over = S.bd.some(v => v[1] > S.view), mt = '図より上に';
-  const sky = !S.bd.length ? `この回は、湿度 90 % 以上の高さが${S.thin ? 'ほとんど' : ''}無い` : S.bd[0][0] >= S.view ? `湿度 90 % 以上の高さは、${mt}ある` : '緑の帯は湿度 90 % 以上' + (lo ? '。地面の近くから続' + (over ? `き、${mt}もある` : 'いている') : over ? `。${mt}もある` : 'の高さ');
-  $('#guide').textContent = S.say || ['水滴ができる高さを予想する。図をさわるか、数字を入れる', '丸いふくろを引っぱり上げる。水滴ができはじめた高さを読んで入れる', '「実際の空」を押して、気球の湿度とくらべる', sky][st];
-  $('#fpre').classList.toggle('now', st === 0); $('#fread').classList.toggle('now', st === 1 && S.max > 0); $('#real').classList.toggle('now', st === 2);
+  const sky = !S.bd.length ? `この回は、湿度 90 % 以上の高さが${S.thin ? 'ほとんど' : ''}無い` : S.bd[0][0] >= S.view ? `湿度 90 % 以上の高さは、${mt}ある` : `${S.pic ? '右の雲' : '緑の帯'}は湿度 90 % 以上` + (lo ? '。地面の近くから続' + (over ? `き、${mt}もある` : 'いている') : over ? `。${mt}もある` : 'の高さ');
+  $('#guide').textContent = S.say || (Guide.r ? S.real ? sky : lock && use.includes('lift') ? FIRST() : use.includes('rd') && !S.max ? use.includes('lift') ? '高さを書くのは、ふくろを上げてから' : '高さを書くのは、手順2でふくろを上げてから' : '' : 0) || (Guide.r ? '' : ['水滴ができる高さを予想する。図をさわるか、数字を入れる', '丸いふくろを引っぱり上げる。水滴ができはじめた高さを読んで入れる', '「実際の空」を押して、気球の湿度とくらべる', sky][st]);
+  $('#step').hidden = !!Guide.r && !$('#guide').textContent && !$$('#step>[data-u]').some(e => !e.classList.contains('gh0'));
+  $('#fpre').classList.toggle('now', st === 0); const rl = use.includes('real') && !S.real; $('#fread').classList.toggle('now', st === 1 && S.max > 0 && !rl); $('#real').classList.toggle('now', st === 2 || rl);
   const set = (q, v) => { if (document.activeElement !== $(q)) $(q).value = v ?? '' }; set('#t0', S.T0.toFixed(1)); set('#r0', Math.round(S.R0)); set('#pre', S.pre); set('#rd', S.read);
-  $('#pre').disabled = S.seen; $('#rd').disabled = !S.max; $('#real').disabled = S.read == null && !S.real; $('#real').setAttribute('aria-pressed', String(S.real)); $('#real').classList.toggle('pri', S.real);
-  $('#obs').disabled = S.T0 === S.b[0].t && S.R0 === S.R1; $('#go').hidden = !S.cmp; $('#up').disabled = S.pre == null || S.h >= S.view; $('#down').disabled = S.h <= 0;
+  $('#pre').disabled = S.seen; $('#rd').disabled = !S.max; $('#real').disabled = !Guide.r && S.read == null && !S.real; $('#real').setAttribute('aria-pressed', String(S.real)); $('#real').classList.toggle('pri', S.real);
+  $('#obs').disabled = S.T0 === S.b[0].t && S.R0 === S.R1; $('#go').hidden = !S.cmp; const rs = $('#res'), RW = [...(Guide.r ? S.hum.map(h => [`湿度 ${h.R} %`, `　→　雲ができた高さ ${h.rd} m` + (h.pre == null ? '' : `（予想 ${h.pre} m）`)]) : []), ...S.res.map(r => [r[0], `　${r[1]} m ではなすと　→　${r[2]}`])]; rs.hidden = !RW.length; rs.replaceChildren(...RW.map(r => el('div', {}, el('b', {}, r[0]), r[1]))); $('#up').disabled = lock || S.h >= S.view; $('#down').disabled = S.h <= 0;
 }
 function src() {
   const e = $('#src'), A = (t, u) => el('a', { href: u, target: '_blank', rel: 'noopener' }, t); e.textContent = '';
-  e.append('○＝気球の観測した値。', A('気象庁（過去の気象データ検索・高層）', 'https://www.data.jma.go.jp/stats/etrn/upper/index.php'), 'の値を加工して作成。気象庁の表は海面からの高さなので、観測所の地面からの高さに直した。点と点のあいだは直線でつないだ。◆と、水蒸気・水滴の量は計算した値で、観測した値ではない。100 m で 0.5 ℃ は、おおよその値。気球は雲を写していないので、湿度 90 % 以上の高さを、雲がありそうな所とした。雨がふっているときは、雲の下でも 90 % をこえることがある。0 ℃ より低い所は、氷に対する湿度に直してくらべた（点の湿度は直していない）。');
+  e.append('○＝気球の観測した値。', A('気象庁（過去の気象データ検索・高層）', 'https://www.data.jma.go.jp/stats/etrn/upper/index.php'), 'の値を加工して作成。気象庁の表は海面からの高さなので、観測所の地面からの高さに直した。点と点のあいだは直線でつないだ。ふくろ（◆）の気温、水蒸気・水滴の量、ふくろがつくる雲の底の高さは計算した値で、観測した値ではない。雲の形・丘・家は飾り。100 m で 0.5 ℃ は、おおよその値。気球は雲を写していないので、湿度 90 % 以上の高さを、雲がありそうな所とした。雨がふっているときは、雲の下でも 90 % をこえることがある。0 ℃ より低い所は、氷に対する湿度に直してくらべた（点の湿度は直していない）。');
 }
 let raf = 0; const all = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; now() }) }, now = () => { words(); drawSky(); drawVap() };
 
@@ -194,16 +196,23 @@ const raise = h => { S.h = h; S.max = Math.max(S.max, h); if (S.max && S.max >= 
 /* 計算を切りかえる。前の計算で読んだ高さは持ちこまない（もどすと、また出る） */
 function setEx(v, t = '') { const old = S.read; halt(); S.ex = v; exBox.checked = v; calc(); S.say = [t, old != null && S.read == null ? '雲ができた高さを読み直す' : ''].filter(Boolean).join('。'); all() }
 function again() { halt(); Object.assign(S, { h: 0, max: 0, pre: null, rd: [null, null], seen: false, real: false, hit: null, vh: null, say: '' }); $('#pre').value = $('#rd').value = ''; all() }
+/* 地上の空気を変える前のようす（予想・読んだ高さ・ふくろの高さ）をとっておき、観測の値にもどすときに、いっしょにもどす */
+const own = () => S.T0 !== S.b[0].t || S.R0 !== S.R1, air = (T, R) => { if (!own()) S.base = { h: S.h, max: S.max, pre: S.pre, rd: [...S.rd], seen: S.seen, real: S.real }; S.T0 = T; S.R0 = R; calc(); again() };
+function toObs() { if (!own()) return; S.T0 = S.b[0].t; S.R0 = S.R1; calc(); again(); if (S.base) { Object.assign(S, S.base, { rd: [...S.base.rd] }); raise(S.h) } }
+/* 湿度ごとの、読んだ高さ（おすすめで見くらべる） */
+const keepHum = () => { const R = Math.round(S.R0); S.hum = S.hum.filter(q => q.R !== R || q.T !== S.T0); if (S.read != null) S.hum.push({ R, T: S.T0, pre: S.pre, rd: S.read }); S.hum.sort((a, b) => b.R - a.R) };
 function lift(h) { raise(clamp(r10(h), 0, S.view)); S.hit = S.vh = null; S.say = ''; all() }
-const first = () => { S.say = '先に予想の高さを決める。図をさわるか、数字を入れる'; all() };
+const FIRST = () => Guide.r ? '先に予想の線を引く。絵をさわると引ける' : '先に予想の高さを決める。図をさわるか、数字を入れる', first = () => { S.say = FIRST(); all() };
+/* 予想を置いてよいか。おすすめでは、予想かふくろを使う手順だけ */
+const canPre = () => !S.hold && (!Guide.r || (Guide.r.steps[Guide.i].use || []).some(u => u === 'pre' || u === 'lift'));
 /* 手をはなす: まわりよりあたたかければ上へ、冷たければ下へ。動く速さは図のための速さ */
 function release() {
-  halt(); const dT = h => { const e = env(h, 't'); return e == null ? null : at(h).t - e }, d = dT(S.h), stop = t => { halt(); S.say = t; all() };
+  halt(); const dT = h => { const e = env(h, 't'); return e == null ? null : at(h).t - e }, d = dT(S.h), h0 = S.h, stop = t => { halt(); S.say = t; if (S.h !== h0) { const n = Guide.r ? T10.ja(S.k, false) : `${S.name}　${T10.ja(S.k)}`; S.res = [...S.res.filter(r => r[0] !== n), [n, h0, !S.h ? '地上まで下がった' : `${S.h} m${/終わって/.test(t) ? '（気球の観測はここまで）' : /はしまで/.test(t) ? '（図の上のはし）' : ''}`]].slice(-3) } all() };
   if (d == null) return stop('この高さは気球の観測が無いので、くらべられない');
   if (Math.abs(d) < .05) return stop('まわりと同じ気温なので動かない');
   const dir = Math.sign(d); let last = performance.now(), m = 0; S.say = '';
   const tick = t => {
-    m += Math.min(60, t - last) / 1000 * clamp(350 + 350 * Math.abs(dT(S.h) || 0), 350, 1800); last = t;
+    m += Math.min(60, t - last) / 1000 * clamp(350 + 350 * Math.abs(dT(S.h) || 0), 350, 1800) * (S.view > 4000 ? 2 : 1); last = t;
     while (m >= DZ) {
       m -= DZ; const h = S.h + dir * DZ; if (h < 0) return stop('地上まで下がった'); if (h > ZMAX) return stop('図の上のはしまで上がった');
       const e = dT(h); if (e == null) return stop('気球の観測がここで終わっている');
@@ -221,39 +230,42 @@ drag(C.sky, e => {
   if (e.type === 'leave' && tch) return;              /* 指をはなしても、読んだ値は残す */
   const onBag = Math.hypot(e.x - g.x, e.y - g.y) < g.r + 14 + far || Math.hypot(e.x - g.mx, e.y - g.my) < 16 + far, onPre = S.pre != null && !S.seen && !onBag && Math.abs(e.y - q.Y(S.pre)) < 12 + far;
   if (e.type === 'down') {
-    halt(); S.vh = null; C.sky.focus({ preventScroll: true }); if (S.pre == null && onBag) { grab = null; first(); return }
-    grab = S.pre == null ? (tch ? { tap: true, x: e.x, y: e.y } : { pre: true, off: 0, moved: true }) : onPre ? { pre: true, off: q.Y(S.pre) - e.y, y: e.y } : onBag ? { y: e.y, h: S.h } : null;
+    halt(); S.vh = null; C.sky.focus({ preventScroll: true }); if (S.pre == null && onBag && canPre()) { grab = null; first(); return }
+    grab = S.pre == null && canPre() ? (tch ? { tap: true, x: e.x, y: e.y } : { pre: true, off: 0, moved: true }) : onPre ? { pre: true, off: q.Y(S.pre) - e.y, y: e.y } : onBag && (S.pre != null || S.hold) ? { y: e.y, h: S.h } : null;
   }
   if (grab && !grab.tap && !grab.moved && Math.abs(e.y - grab.y) > 2) grab.moved = true;
   let hit = null, d = 14; if (e.type !== 'leave' && !cut && !(grab && (grab.moved || grab.tap))) for (const v of S.b) if (v.h <= q.top) { const m = Math.hypot(q.X(v.t) - e.x, q.Y(v.h) - e.y); if (m < d) { d = m; hit = v } }
   if (grab && grab.tap) { if (cut || Math.hypot(e.x - grab.x, e.y - grab.y) > 8) grab = null; else if (e.type === 'up') { S.pre = r10(q.H(e.y)); S.say = ''; grab = null } }
-  else if (grab && e.type === 'up') { const up = !grab.pre && grab.moved && !cut; grab = null; if (up && S.cmp) release() }
+  else if (grab && e.type === 'up') { const up = !grab.pre && grab.moved && !cut; grab = null; if (up && S.cmp && !S.hold) release() }
   else if (grab && grab.moved) { S.say = ''; if (grab.pre) S.pre = r10(q.H(e.y + grab.off)); else raise(clamp(r10(grab.h + (grab.y - e.y) / q.ph * q.top), 0, q.top)) }
-  S.hit = hit; C.sky.style.cursor = grab ? 'grabbing' : onBag ? 'grab' : S.pre == null || onPre ? 'ns-resize' : 'default'; all();
+  S.hit = hit; C.sky.style.cursor = grab ? 'grabbing' : onBag ? 'grab' : (S.pre == null && canPre()) || onPre ? 'ns-resize' : 'default'; all();
 });
 C.sky.addEventListener('touchstart', e => { if (grab && !grab.tap) e.preventDefault() }, { passive: false });      /* つかんだときだけ、ページを止める */
 drag(C.vap, e => { if (!S.vgeo || (e.type === 'leave' && e.e.pointerType === 'touch')) return; S.vh = e.type === 'leave' ? null : r10(S.vgeo.T(e.x) * 100) / 100; all() });
-C.sky.addEventListener('keydown', e => { const k = { ArrowUp: 10, ArrowDown: -10, PageUp: 100, PageDown: -100 }[e.key]; if (!k) return; e.preventDefault(); if (S.pre == null) return first(); halt(); lift(S.h + k) });
+C.sky.addEventListener('keydown', e => { const k = { ArrowUp: 10, ArrowDown: -10, PageUp: 100, PageDown: -100 }[e.key]; if (!k) return; e.preventDefault(); if (S.pre == null && !S.hold) return first(); halt(); lift(S.h + k) });
 
 /* ---------- 部品 ---------- */
 const vw = seg([['4000', '4000 m'], ['13000', '13000 m']], '4000', k => { S.view = +k; if (S.h > S.view) { halt(); S.h = S.view } all() });
 const bt = (id, t, a, f) => el('button', { type: 'button', id, 'aria-label': a, on: { click: f } }, t);
-$('#sctl').append(vw, bt('down', '▼ 100 m', '100 m 下げる', () => { halt(); lift(S.h - 100) }), bt('up', '▲ 100 m', '100 m 上げる', () => { halt(); lift(S.h + 100) }),
-  ck('まわりの気温とくらべる', false, v => {      /* 0.5 ℃ のままでは、夏と冬で反対の答えになるので、計算もいっしょに切りかえる */
+const pc = seg([['e', '絵'], ['c', '図']], 'e', k => look(k)), look = k => { S.pic = k === 'e'; pc.set(k); if (!Guide.r) try { sessionStorage.setItem('kk_kumo_look', k) } catch (_) { } S.hit = S.vh = null; all() }; pc.dataset.u = 'look'; pc.classList.add('kw');
+const more = $('#more'), setMore = v => { document.body.classList.toggle('more', v); more.setAttribute('aria-pressed', String(v)); try { sessionStorage.setItem('kk_kumo_more', v ? '1' : '') } catch (_) { } if (!v && !S.pic) S.pic = true, pc.set('e'); if (S.b) all() }; more.onclick = () => setMore(!document.body.classList.contains('more'));
+let cmpC; $('#sctl').append(pc, vw, bt('down', '▼ 100 m', '100 m 下げる', () => { halt(); lift(S.h - 100) }), bt('up', '▲ 100 m', '100 m 上げる', () => { halt(); lift(S.h + 100) }),
+  cmpC = ck('まわりの気温とくらべる', false, v => {      /* 0.5 ℃ のままでは、夏と冬で反対の答えになるので、計算もいっしょに切りかえる */
     halt(); S.cmp = v; S.say = ''; if (v && !S.ex) { setEx(true, '計算も「ふくらむ分も入れる」に変えた'); S.auto = true } else if (!v && S.auto) { S.auto = false; setEx(false) } else all() }), bt('go', '手をはなす', '手をはなす', () => { S.pre == null ? first() : release() }));
+vw.dataset.u = 'view'; $('#up').dataset.u = $('#down').dataset.u = 'lift'; cmpC.dataset.u = 'cmp'; $('#go').dataset.u = 'go';
 $('#vctl').append(ck('ふくらむ分も入れる', false, v => { S.auto = false; setEx(v) })); const exBox = $('#vctl input');
 const num = (q, a, b, f) => { const i = $(q), g = fin => { const v = i.value === '' ? null : +i.value; if (v == null || Number.isNaN(v) || v < a || v > b) { if (fin) { i.blur(); all() } return } f(v, fin) }; i.addEventListener('input', () => g(false)); i.addEventListener('change', () => g(true)); i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur() }) };
-num('#t0', -40, 45, (v, fin) => { if (fin && v !== S.T0) { S.T0 = v; calc(); again() } });
-num('#r0', 1, 100, (v, fin) => { if (fin && v !== S.R0) { S.R0 = v; calc(); again() } });
+num('#t0', -40, 45, (v, fin) => { if (fin && v !== S.T0) air(v, S.R0) });
+num('#r0', 1, 100, (v, fin) => { if (fin && v !== S.R0) air(S.T0, v) });
 num('#pre', 0, ZMAX, v => { S.pre = v; S.say = ''; if (v > S.view) { S.view = ZMAX; vw.set('13000') } all() });
-num('#rd', 0, ZMAX, v => { S.read = v; S.say = ''; all() });
-for (const q of ['#pre', '#rd']) $(q).addEventListener('input', () => { if ($(q).value === '') { S[q === '#pre' ? 'pre' : 'read'] = null; if (q === '#rd') S.real = false; S.say = ''; all() } });
-$('#obs').onclick = () => { S.T0 = S.b[0].t; S.R0 = S.R1; calc(); again() };
+num('#rd', 0, ZMAX, v => { S.read = v; keepHum(); S.say = ''; all() });
+for (const q of ['#pre', '#rd']) $(q).addEventListener('input', () => { if ($(q).value === '') { S[q === '#pre' ? 'pre' : 'read'] = null; if (q === '#rd') { S.real = false; keepHum() } S.say = ''; all() } });
+$('#obs').onclick = () => { if (Guide.r) return toObs(), all(); S.T0 = S.b[0].t; S.R0 = S.R1; calc(); again() };
 $('#again').onclick = again;
 $('#real').onclick = () => { S.real = !S.real; S.say = ''; all() };
 
 /* 表と記録 */
-const HOW = ['1 ℃ と 0.5 ℃', 'ふくらむ分も入れる'], how = () => HOW[+S.ex], own = () => S.T0 !== S.b[0].t || S.R0 !== S.R1;
+const HOW = ['1 ℃ と 0.5 ℃', 'ふくらむ分も入れる'], how = () => HOW[+S.ex];
 let rows = store.get('kumo_rows', []); if (!Array.isArray(rows)) rows = [];
 function table() {
   const e = $('#tbl'); e.textContent = ''; e.hidden = !rows.length; if (!rows.length) return; const H = ['気球の場所と日時', '地上の気温 ℃', '湿度 %', '予想 m', '雲ができた高さ m', '計算', ''];
@@ -266,15 +278,15 @@ $('#rec').onclick = () => {
     `地上の空気　気温 ${fx(S.T0)} ℃　湿度 ${fx(S.R0, 0)} %（${own() ? '自分で決めた値' : '気球の観測の値'}）　予想 ${S.pre == null ? '—' : S.pre + ' m'}　雲ができた高さ（図から読んだ値） ${S.read == null ? '—' : S.read + ' m'}`,
     `計算　${CALC[+S.ex]}${S.ex ? '（ふくらむ分も入れる）' : ''}`,
     ...(S.rd[+!S.ex] == null ? [] : [`もう1つの計算（${HOW[+!S.ex]}）で読んだ、雲ができた高さ ${S.rd[+!S.ex]} m`]),
-    `空気のかたまり（計算した値）　地上から ${S.h} m　気温 ${fx(s.t)} ℃　水蒸気 ${fx(s.v)} g/m³　水滴 ${fx(s.w)} g/m³`],
-  images: [C.sky, C.vap], src: `○＝気球の観測した値。気象庁（過去の気象データ検索・高層）の値を加工して作成。◆と、水蒸気・水滴の量は計算した値。` + (S.max && S.max >= S.P.ic * DZ ? '緑の太い線＝水滴がある間。' : '') + (S.cmp ? '赤＝まわりよりあたたかい高さ、青＝まわりより冷たい高さ。' : '') + (S.real ? '緑の帯＝気球の湿度が 90 % 以上の高さ（0 ℃ より低い所は、氷に対する湿度に直した）。' : ''), file: `雲のできる高さ_${S.name}_${S.k}` });
+    `${S.pic ? 'ふくろの空気' : '空気のかたまり'}（計算した値）　地上から ${S.h} m　気温 ${fx(s.t)} ℃　水蒸気 ${fx(s.v)} g/m³　水滴 ${fx(s.w)} g/m³`, ...(Guide.r && S.hum.length ? ['湿度と、雲ができた高さ（図から読んだ値）　' + S.hum.map(h => `湿度 ${h.R} % → ${h.rd} m`).join('　')] : []), ...S.res.map(r => `${r[0]}　${r[1]} m で手をはなすと ${r[2]}`)],
+  images: [C.sky, C.vap], src: S.pic ? '○＝気球の観測した値。気象庁（過去の気象データ検索・高層）の値を加工して作成。ふくろの気温、水蒸気・水滴の量、ふくろがつくる雲の底の高さは計算した値。雲の形・丘・家は飾り。' + (S.real ? '「実際の空」の雲＝気球の湿度が 90 % 以上の高さ（0 ℃ より低い所は、氷に対する湿度に直した）。' : '') : `○＝気球の観測した値。気象庁（過去の気象データ検索・高層）の値を加工して作成。◆と、水蒸気・水滴の量は計算した値。` + (S.max && S.max >= S.P.ic * DZ ? '緑の太い線＝水滴がある間。' : '') + (S.cmp ? '赤＝まわりよりあたたかい高さ、青＝まわりより冷たい高さ。' : '') + (S.real ? '緑の帯＝気球の湿度が 90 % 以上の高さ（0 ℃ より低い所は、氷に対する湿度に直した）。' : ''), file: `雲のできる高さ_${S.name}_${S.k}` });
 };
 
 /* ---------- 気球を開く ---------- */
 function show(id, name, k, raw) {
   const b = balloon(raw), r = b.find(v => v.rh != null); if (b.length < 3 || !r) throw new Error('この回は湿度の観測が無い');
-  Object.assign(S, { id, name, k, b, T0: b[0].t, R0: r.rh, R1: r.rh, view: 4000, h: 0, max: 0 }); const m = moist(); S.bd = m.filter(v => v[1] - v[0] >= THIN); S.thin = b.some(v => v.rh != null && v.rh >= limAt(v.t)); vw.set('4000'); calc(); again();
-  try { const u = new URL(location); u.searchParams.set('u', id + '_' + k); history.replaceState(null, '', u) } catch (_) { }
+  Object.assign(S, { id, name, k, b, T0: b[0].t, R0: r.rh, R1: r.rh, view: 4000, h: 0, max: 0, hum: [], base: null }); const m = moist(); S.bd = m.filter(v => v[1] - v[0] >= THIN); S.thin = b.some(v => v.rh != null && v.rh >= limAt(v.t)); vw.set('4000'); calc(); again();
+  try { const u = new URL(location); if (u.searchParams.get('r')) return; u.searchParams.set('u', id + '_' + k); history.replaceState(null, '', u) } catch (_) { }
 }
 const nameOf = id => (JMA.UP.find(v => v[0] === id) || ['', id])[1];
 let job = 0;
@@ -285,14 +297,30 @@ async function fetchOne(id, k) {
   if (me === job) { $('#lgo').disabled = false; $('#lmsg').textContent = '' }
 }
 /* 見本。右の言葉は、その日に何があったかだけ */
-const NOTE = { '47600_2021122609': '教科書 p.211 の日', '47646_2021122609': '教科書 p.211 の日', '47741_2022042609': '教科書 p.201 の日', '47741_2022042621': '教科書 p.201 の日', '47741_2024092109': '能登で大雨の日', '47646_2026081309': '千葉で大雨の日', '47646_2026081321': '千葉で大雨の日' };
+const NOTE = { '47600_2021122609': '日本海側で雪の日', '47741_2024092109': '能登で大雨の日', '47646_2026081309': '千葉で大雨の日', '47646_2026081321': '千葉で大雨の日' };
 const ORDER = ['47646_2026121509', '47600_2021122609', '47646_2021122609', '47741_2022042609', '47741_2022042621', '47646_2026050109', '47741_2024101909', '47741_2024101921', '47646_2026072509', '47646_2026081309', '47646_2026081321', '47741_2024092109'];
-const have = Object.keys(window.SND || {}).map(k => k.slice(1)), list = [...ORDER.filter(k => have.includes(k)), ...have.filter(k => !ORDER.includes(k))];
-const sel = $('#case'); sel.append(el('optgroup', { label: '見本' }, ...list.map(k => { const [id, t] = k.split('_'); return el('option', { value: k }, `${nameOf(id)}　${T10.ja(t)}` + (NOTE[k] ? `　${NOTE[k]}` : '')) })), el('optgroup', { label: '自分で選ぶ' }, el('option', { value: 'live' }, '好きな日を取りよせる（1988年〜今日）')));
-$('#lp').append(...JMA.UP.map(v => el('option', { value: v[0] }, v[1]))); $('#lp').value = '47646'; let lh = '09'; const hs = seg([['09', '9時'], ['21', '21時']], lh, k => { lh = k }); $('#lh').append(hs);
+window.SND = window.SND || {}; const KAKU = Object.keys(window.SNDK || {}).filter(k => !SND[k]).map(k => k.slice(1)); for (const k of KAKU) SND['u' + k] = SNDK['u' + k];
+const have = Object.keys(SND).map(k => k.slice(1)).filter(k => !KAKU.includes(k)), base = [...ORDER.filter(k => have.includes(k)), ...have.filter(k => !ORDER.includes(k))], list = [...base, ...KAKU];
+/* えらんだ場所にいちばん近い気球。雲のできる高さがくらべやすい日（KAKU）から */
+const nearK = () => { const p = Place.get(), d = k => { const u = JMA.UP.find(v => v[0] === k.slice(0, 5)); return hav(p[4], p[5], u[2], u[3]) }, a = KAKU.length ? KAKU : ['47600_2021122609']; return a.slice().sort((x, y) => d(x) - d(y))[0] };
+const op = k => { const [id, t] = k.split('_'); return el('option', { value: k }, `${nameOf(id)}　${T10.ja(t)}` + (NOTE[k] ? `　${NOTE[k]}` : '')) };
+const sel = $('#case'); sel.append(...(KAKU.length ? [el('optgroup', { label: '各地の朝' }, ...KAKU.map(op))] : []), el('optgroup', { label: 'ほかの日' }, ...base.map(op)), el('optgroup', { label: '自分で選ぶ' }, el('option', { value: 'live' }, '好きな日を取りよせる（1988年〜今日）')));
+$('#lp').append(...JMA.UP.map(v => el('option', { value: v[0] }, v[1]))); const lpNear = () => { const p = Place.get(); $('#lp').value = JMA.UP.slice().sort((a, b) => hav(p[4], p[5], a[2], a[3]) - hav(p[4], p[5], b[2], b[3]))[0][0] }; lpNear(); let lh = '09'; const hs = seg([['09', '9時'], ['21', '21時']], lh, k => { lh = k }); $('#lh').append(hs);
 const ymd = k => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`; $('#ld').min = '1988-01-01'; $('#ld').max = ymd(T10.now()); $('#ld').value = ymd(T10.add(T10.now(), -24));
 sel.onchange = () => { job++; $('#lgo').disabled = false; $('#lmsg').textContent = ''; err(''); const live = sel.value === 'live'; $('#livebar').hidden = !live; if (live) { all(); return } const [id, k] = sel.value.split('_'); show(id, nameOf(id), k, SND['u' + sel.value]) };
 $('#lgo').onclick = () => { const d = $('#ld').value.replace(/-/g, ''), k = d + lh; if (d.length !== 8 || d < '19880101') return err('1988年1月1日から今日までの日付を選ぶ'); if (k > T10.now()) return err('まだその時刻になっていない'); fetchOne($('#lp').value, k) };
 let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(all, 120) });
 src(); table();
-{ const q = new URL(location).searchParams.get('u') || '', m = /^(\d{5})_(\d{8})(09|21)$/.exec(q); sel.value = list.includes(q) ? q : list[0]; sel.onchange(); if (m && !list.includes(q) && JMA.UP.some(v => v[0] === m[1])) { sel.value = 'live'; sel.onchange(); $('#lp').value = m[1]; $('#ld').value = ymd(m[2] + '00'); lh = m[3]; hs.set(lh); $('#lgo').click() } }
+/* ---------- おすすめの手順から場面を作る ----------
+   u 気球（near＝えらんだ場所に近い所）・view 図の上のはし・cmp まわりとくらべる・h ふくろをその高さに置く（はなしても動かない）
+   reset 予想から始める（地上の空気も観測の値にもどす）・obs 地上の空気を観測の値にもどす・ground ふくろを地上に置く（予想は残す）・real 実際の空を出すか・clear 結果を消す */
+async function setScene(s) {
+  halt(); if (s.u) { const k = s.u === 'near' ? nearK() : s.u; if (S.id + '_' + S.k !== k) { if (S.cmp) $('input', cmpC).click(); sel.value = k; sel.onchange() } }
+  if (s.reset || s.obs) toObs(); if (s.reset) again(); if (s.ground) { S.h = S.max = 0; S.seen = false; S.rd = [null, null] } if (s.real != null) S.real = s.real;
+  look('e'); if (s.view) { S.view = s.view; vw.set(String(s.view)); if (S.h > S.view) S.h = S.view } if (s.cmp != null && s.cmp !== S.cmp) $('input', cmpC).click(); if (s.clear) S.res = [], S.hum = []; S.hold = !!s.h; if (s.h) { S.max = 0; raise(s.h) } S.say = ''; now(); scrollTo(0, 0);
+}
+addEventListener('place', () => { lpNear(); if (Guide.r) { if (Guide.box && Guide.r.steps.some(q => q.set && q.set.u === 'near')) Guide.go(0) } else {      /* 近くの気球を使うおすすめは、場所が変わったらはじめから */
+   sel.value = nearK(); sel.onchange() } });
+try { if (sessionStorage.getItem('kk_kumo_more') && !new URL(location).searchParams.get('r')) { setMore(true); if (sessionStorage.getItem('kk_kumo_look') === 'c') { S.pic = false; pc.set('c') } } } catch (_) { }
+{ const q = new URL(location).searchParams.get('u') || '', m = /^(\d{5})_(\d{8})(09|21)$/.exec(q); sel.value = list.includes(q) ? q : Place.chosen() ? nearK() : KAKU[0] ? nearK() : list[0]; sel.onchange(); if (m && !list.includes(q) && JMA.UP.some(v => v[0] === m[1])) { sel.value = 'live'; sel.onchange(); $('#lp').value = m[1]; $('#ld').value = ymd(m[2] + '00'); lh = m[3]; hs.set(lh); $('#lgo').click() } }
+Guide.run({ set: setScene, rec: () => $('#rec').click() });

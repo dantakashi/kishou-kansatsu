@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>前線の断面</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>空の断面</title>
 <link rel="stylesheet" href="lib/base.css">
 <style>
 .two{display:grid;grid-template-columns:minmax(300px,37fr) 63fr;gap:10px;margin-top:8px;align-items:start}
 .two>section{min-width:0}
-@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.two>section:last-child{order:-1}}
 #case{width:30em;max-width:100%}
 #when{font-size:19px;font-weight:700;min-width:11em}
 #tm{flex:1;min-width:130px}
@@ -17,13 +17,13 @@
 #livebar{margin-top:8px}
 </style></head><body><main>
 <div class="row">
-  <select id="case" aria-label="事例"></select>
+  <select id="case" data-u="case" aria-label="日をえらぶ"></select>
   <span id="when" class="num"></span>
-  <button id="prev" type="button" aria-label="前の時刻">◀</button>
-  <input id="tm" type="range" min="0" value="0" aria-label="時刻">
-  <button id="next" type="button" aria-label="次の時刻">▶</button>
-  <button id="play" type="button">再生</button>
-  <button id="rec" class="pri" type="button">記録</button>
+  <button id="prev" data-u="time" type="button" aria-label="前の時刻">◀</button>
+  <input id="tm" data-u="time" type="range" min="0" value="0" aria-label="時刻">
+  <button id="next" data-u="time" type="button" aria-label="次の時刻">▶</button>
+  <button id="play" data-u="time" type="button">再生</button>
+  <button id="rec" data-u="rec" class="pri" type="button">記録</button>
 </div>
 <div id="livebar" class="row card" hidden>
   <input id="ld" type="date" aria-label="日付">
@@ -34,7 +34,7 @@
 <p id="err" class="msg" hidden></p>
 <div class="two">
   <section class="card">
-    <div class="row" id="mctl"></div>
+    <div class="row" id="mctl" data-u="map"></div>
     <div id="mwrap" style="margin-top:8px"><canvas id="map"></canvas></div>
     <div id="mread" class="sub"></div>
   </section>
@@ -48,7 +48,8 @@
 </div>
 <p class="src" id="src"></p>
 </main>
-<script src="data/coast.js"></script><script src="data/index.js"></script><script src="data/stations.js"></script>
-<script src="lib/base.js"></script><script src="lib/jma.js"></script><script src="lib/hima.js"></script><script src="lib/live.js"></script><script src="lib/gl3.js"></script>
+<script src="data/coast.js"></script><script src="data/index.js"></script><script src="data/stations.js"></script><script src="data/ken.js"></script>
+<script src="data/os_sora.js"></script><script src="data/os_teiten.js"></script><script src="data/os_tenkizu.js"></script><script src="data/os_kumo.js"></script><script src="data/os_dan.js"></script><script src="data/os_ugoki.js"></script><script src="data/os_asu.js"></script>
+<script src="lib/base.js"></script><script src="lib/jma.js"></script><script src="lib/hima.js"></script><script src="lib/live.js"></script><script src="lib/gl3.js"></script><script src="lib/e.js"></script><script src="lib/riku.js"></script><script src="lib/guide.js"></script>
 <script src="dan.js"></script>
 </body></html>
